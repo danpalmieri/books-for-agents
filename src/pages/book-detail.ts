@@ -1,13 +1,19 @@
 import { marked } from "marked";
 import type { Book } from "../types.js";
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+import type { BookListing } from "../store/book-store.js";
+import {
+  SITE_URL,
+  authorsWithPages,
+  bookDescription,
+  bookPageTitle,
+  escapeHtml,
+  jsonLdScript,
+  relatedBooks,
+  slugify,
+  splitAuthors,
+} from "../utils/seo.js";
+import { FOOTER, breadcrumbJsonLd, renderBreadcrumb, renderHead } from "./layout.js";
+import { CATEGORIES, isCategory } from "./hubs.js";
 
 function categoryColor(category: string): string {
   switch (category) {
@@ -19,72 +25,92 @@ function categoryColor(category: string): string {
   }
 }
 
-function renderMarkdown(md: string): string {
-  // Convert [[slug]] wiki-links to anchor tags
-  const processed = md.replace(/\[\[([a-z0-9-]+)\]\]/g, '<a href="/books/$1">$1</a>');
+function renderMarkdown(md: string, titles: Map<string, string>): string {
+  // Convert [[slug]] wiki-links to anchors that read as the book's title.
+  const processed = md.replace(/\[\[([a-z0-9-]+)\]\]/g, (_, slug: string) => {
+    const title = titles.get(slug);
+    return title ? `<a href="/books/${slug}">${escapeHtml(title)}</a>` : slug;
+  });
   return marked.parse(processed, { async: false }) as string;
 }
 
-export function renderBookPage(book: Book, baseUrl: string): string {
+/** `listings` is the whole catalog, used to name and pick links to other books. */
+export function renderBookPage(book: Book, listings: BookListing[]): string {
   const m = book.metadata;
-  const url = `${baseUrl}/books/${m.slug}`;
-  const description = escapeHtml(book.oneLiner);
+  const path = `/books/${m.slug}`;
+  const oneLiner = escapeHtml(book.oneLiner);
   const title = escapeHtml(m.title);
-  const author = escapeHtml(m.author);
   const catColor = categoryColor(m.category);
   const rawMdEscaped = escapeHtml(book.content);
 
   // Render the full markdown content (strip the # Title since we show it in the header)
   const contentWithoutTitle = book.content.replace(/^# .+\n*/, "");
-  const contentHtml = renderMarkdown(contentWithoutTitle);
+  const titles = new Map(listings.map((b) => [b.slug, b.title]));
+  const contentHtml = renderMarkdown(contentWithoutTitle, titles);
 
   const tagsHtml = m.tags.length > 0
     ? m.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join(" ")
     : "";
 
-  const jsonLd = JSON.stringify({
+  const authorPages = new Set(authorsWithPages(listings).map((a) => a.slug));
+  const authorHtml = splitAuthors(m.author)
+    .map((name) => {
+      const slug = slugify(name);
+      return authorPages.has(slug)
+        ? `<a href="/authors/${slug}">${escapeHtml(name)}</a>`
+        : escapeHtml(name);
+    })
+    .join(", ");
+
+  const category = isCategory(m.category)
+    ? { name: CATEGORIES[m.category].name, path: `/categories/${m.category}` }
+    : null;
+  const categoryLabel = escapeHtml(m.category);
+
+  const crumbs = [
+    { name: "Books for Agents", path: "/" },
+    { name: "Books", path: "/books" },
+    ...(category ? [category] : []),
+    { name: m.title },
+  ];
+
+  const related = relatedBooks(m.slug, listings);
+  const relatedHtml = related.length > 0
+    ? `<section class="related">
+      <h2>Related book summaries</h2>
+      <ul>
+        ${related
+          .map((b) => `<li><a href="/books/${b.slug}">${escapeHtml(b.title)}</a> by ${escapeHtml(b.author)}</li>`)
+          .join("\n        ")}
+      </ul>
+    </section>`
+    : "";
+
+  const bookJsonLd = jsonLdScript({
     "@context": "https://schema.org",
     "@type": "Book",
     name: m.title,
-    author: { "@type": "Person", name: m.author },
-    datePublished: String(m.year),
+    author: splitAuthors(m.author).map((name) => ({ "@type": "Person", name })),
+    datePublished: m.year ? String(m.year) : undefined,
     isbn: m.isbn || undefined,
     genre: m.category,
-    url,
-    description: book.oneLiner,
+    url: `${SITE_URL}${path}`,
+    description: book.oneLiner || undefined,
   });
 
   return `<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} by ${author} — Books for Agents</title>
-  <meta name="description" content="${description}">
-  <link rel="canonical" href="${url}">
-
-  <!-- OG -->
-  <meta property="og:title" content="${title} — Books for Agents">
-  <meta property="og:description" content="${description}">
-  <meta property="og:type" content="article">
-  <meta property="og:url" content="${url}">
-  <meta property="og:image" content="${baseUrl}/og.png">
-
-  <!-- Twitter -->
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="${title} — Books for Agents">
-  <meta name="twitter:description" content="${description}">
-
-  <!-- Favicon -->
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
-
-  <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  ${renderHead({
+    title: bookPageTitle(m.title, m.author),
+    description: bookDescription(m.title, m.author, book.oneLiner),
+    path,
+    ogType: "article",
+  })}
 
   <!-- JSON-LD -->
-  <script type="application/ld+json">${jsonLd}</script>
+  ${bookJsonLd}
+  ${breadcrumbJsonLd(crumbs)}
 
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -210,6 +236,12 @@ export function renderBookPage(book: Book, baseUrl: string): string {
     .book-content a { color: var(--accent); }
     .book-content a:hover { color: var(--accent-hover); }
 
+    /* Related books */
+    .related { padding: 32px 0 64px; border-top: 1px solid var(--border); }
+    .related h2 { font-size: 20px; font-weight: 600; margin-bottom: 16px; }
+    .related ul { list-style: none; }
+    .related li { margin: 8px 0; font-size: 15px; color: var(--text-secondary); }
+
     /* Footer */
     footer {
       border-top: 1px solid var(--border);
@@ -227,7 +259,7 @@ export function renderBookPage(book: Book, baseUrl: string): string {
       font-size: 14px;
       color: var(--text);
     }
-    .footer-links { display: flex; gap: 24px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 24px; }
     .footer-links a { font-size: 13px; color: var(--text-secondary); }
 
     /* View Markdown button */
@@ -327,18 +359,20 @@ export function renderBookPage(book: Book, baseUrl: string): string {
 </head>
 <body>
   <div class="container">
-    <nav class="breadcrumb">
-      <a href="/">Books for Agents</a> &rsaquo; ${title}
-    </nav>
+    ${renderBreadcrumb(crumbs)}
 
     <header class="book-header">
       <div class="book-meta">
-        <span class="book-category">${escapeHtml(m.category)}</span>
-        <span>${m.year}</span>
+        ${
+          category
+            ? `<a class="book-category" href="${category.path}">${categoryLabel}</a>`
+            : `<span class="book-category">${categoryLabel}</span>`
+        }
+        ${m.year ? `<span>${m.year}</span>` : ""}
       </div>
       <h1>${title}</h1>
-      <div class="book-author">by ${author}</div>
-      <div class="one-liner">${description}</div>
+      <div class="book-author">Book summary &middot; by ${authorHtml}</div>
+      ${oneLiner ? `<div class="one-liner">${oneLiner}</div>` : ""}
       ${tagsHtml ? `<div class="tags">${tagsHtml}</div>` : ""}
       <button class="btn-view-md" onclick="document.getElementById('md-modal').classList.add('open');document.body.style.overflow='hidden'">View Markdown</button>
     </header>
@@ -346,6 +380,7 @@ export function renderBookPage(book: Book, baseUrl: string): string {
     <main class="book-content">
       ${contentHtml}
     </main>
+    ${relatedHtml}
   </div>
 
   <!-- Markdown modal -->
@@ -365,17 +400,7 @@ export function renderBookPage(book: Book, baseUrl: string): string {
   </div>
   <script>document.addEventListener('keydown',function(e){if(e.key==='Escape'){var m=document.getElementById('md-modal');if(m.classList.contains('open')){m.classList.remove('open');document.body.style.overflow=''}}});</script>
 
-  <footer>
-    <div class="container">
-      <div class="footer-content">
-        <div class="footer-brand"><a href="/">Books for Agents</a></div>
-        <div class="footer-links">
-          <a href="https://github.com/danpalmieri/books-for-agents" target="_blank">GitHub</a>
-          <a href="https://modelcontextprotocol.io" target="_blank">MCP Docs</a>
-        </div>
-      </div>
-    </div>
-  </footer>
+  ${FOOTER}
 </body>
 </html>`;
 }

@@ -35,6 +35,8 @@ All book data lives in D1. `submit_book` parses markdown content and inserts dir
 - `src/store/book-store.ts`: `BookStore` interface with read and write methods.
 - `src/store/d1-store.ts`: `D1BookStore` — D1 implementation with FTS5 search, Vectorize hybrid search, and write methods (`insertBook`, `insertBacklogEntry`, `updateBacklogStatus`).
 - `src/tools/`: Each tool is a pure function receiving `BookStore` and returning results.
+- `src/pages/`: Server-rendered site pages. `layout.ts` holds the shared head, footer and CSS; `hubs.ts` renders `/books`, `/categories/*`, `/authors/*` and `/topics/*`; `topics.ts` is the curated topic content (add a topic there and it gets a page, links and a sitemap entry).
+- `src/utils/seo.ts`: Titles, descriptions, canonical origin (`SITE_URL`), author splitting and related-book selection.
 - `src/types.ts`: Core `Book` and `BookMetadata` interfaces.
 
 ### Book Content

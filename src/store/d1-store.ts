@@ -1,6 +1,6 @@
 import type { Book, BookMetadata } from "../types.js";
 import type { BacklogEntry } from "../tools/generate-book.js";
-import type { BookStore, SearchResult, CategoryInfo } from "./book-store.js";
+import type { BookStore, BookListing, SearchResult, CategoryInfo } from "./book-store.js";
 import { buildEmbeddingText, fuseScores } from "../utils/embeddings.js";
 import { parseBookFromContent } from "../utils/markdown-parser.js";
 import type { ScoredItem } from "../utils/embeddings.js";
@@ -86,20 +86,22 @@ function vectorIdFor(slug: string): string {
   return `${slug.slice(0, 48)}-${hash.toString(16).padStart(8, "0")}`;
 }
 
-function rowToBook(row: BookRow): Book {
-  let tags: string[];
+function parseTags(raw: string): string[] {
   try {
-    tags = JSON.parse(row.tags);
+    const tags = JSON.parse(raw);
+    return Array.isArray(tags) ? tags : [];
   } catch {
-    tags = [];
+    return [];
   }
+}
 
+function rowToBook(row: BookRow): Book {
   const metadata: BookMetadata = {
     title: row.title,
     author: row.author,
     year: row.year,
     category: row.category,
-    tags,
+    tags: parseTags(row.tags),
     language: row.language,
     isbn: row.isbn,
     slug: row.slug,
@@ -372,6 +374,34 @@ export class D1BookStore implements BookStore {
     return results.map((r) => r.slug);
   }
 
+  async getListings(): Promise<BookListing[]> {
+    const { results } = await this.db
+      .prepare(
+        "SELECT slug, title, author, category, tags, one_liner, updated_at FROM books ORDER BY title"
+      )
+      .all<Pick<BookRow, "slug" | "title" | "author" | "category" | "tags" | "one_liner"> & {
+        updated_at: string | null;
+      }>();
+    return results.map((row) => ({
+      slug: row.slug,
+      title: row.title,
+      author: row.author,
+      category: row.category,
+      tags: parseTags(row.tags),
+      oneLiner: row.one_liner,
+      updatedAt: row.updated_at,
+    }));
+  }
+
+  async getBySlugs(slugs: string[]): Promise<Map<string, Book>> {
+    if (slugs.length === 0) return new Map();
+    const { results } = await this.db
+      .prepare(`SELECT * FROM books WHERE slug IN (${slugs.map(() => "?").join(",")})`)
+      .bind(...slugs)
+      .all<BookRow>();
+    return new Map(results.map((row) => [row.slug, rowToBook(row)]));
+  }
+
   async getAllTitles(): Promise<{ slug: string; title: string }[]> {
     const { results } = await this.db
       .prepare("SELECT slug, title FROM books ORDER BY title")
@@ -442,8 +472,8 @@ export class D1BookStore implements BookStore {
   async insertBook(book: Book): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO books (slug, title, author, year, category, tags, language, isbn, content, one_liner, section_ideas, section_frameworks, section_quotes, section_connections, section_when_to_use)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO books (slug, title, author, year, category, tags, language, isbn, content, one_liner, section_ideas, section_frameworks, section_quotes, section_connections, section_when_to_use, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         book.metadata.slug,
@@ -460,7 +490,8 @@ export class D1BookStore implements BookStore {
         book.sections.frameworks,
         book.sections.quotes,
         book.sections.connections,
-        book.sections.whenToUse
+        book.sections.whenToUse,
+        new Date().toISOString().slice(0, 10)
       )
       .all();
 

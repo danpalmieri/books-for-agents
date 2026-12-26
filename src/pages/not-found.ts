@@ -1,10 +1,10 @@
-export function renderNotFoundPage(baseUrl: string): string {
+export function renderNotFoundPage(): string {
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Book not found — Books for Agents</title>
+  <title>Page not found — Books for Agents</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -57,9 +57,9 @@ export function renderNotFoundPage(baseUrl: string): string {
 </head>
 <body>
   <div class="code">404</div>
-  <h1>Book not found</h1>
-  <p>The book you're looking for doesn't exist in our knowledge base yet.</p>
-  <a class="btn" href="/">Back to home</a>
+  <h1>Page not found</h1>
+  <p>This page or book doesn't exist in our knowledge base yet.</p>
+  <a class="btn" href="/books">Browse all books</a>
 </body>
 </html>`;
 }

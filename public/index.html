@@ -8,8 +8,10 @@
         </title>
         <meta
             name="description"
-            content="Open source knowledge base of structured book summaries optimized for AI agents via MCP (Model Context Protocol). Any agent can connect and retrieve book knowledge."
+            content="Open source knowledge base of structured book summaries for AI agents via MCP (Model Context Protocol). Any agent can connect and use them."
         />
+
+        <link rel="canonical" href="https://booksforagents.com/" />
 
         <!-- OG -->
         <meta property="og:title" content="Books for Agents" />
@@ -18,8 +20,10 @@
             content="Structured book knowledge for AI agents. Open source. MCP-powered."
         />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://booksforagents.com" />
+        <meta property="og:url" content="https://booksforagents.com/" />
         <meta property="og:image" content="https://booksforagents.com/og.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
 
         <!-- Twitter -->
         <meta name="twitter:card" content="summary_large_image" />
@@ -28,6 +32,12 @@
             name="twitter:description"
             content="Structured book knowledge for AI agents. Open source. MCP-powered."
         />
+
+        <meta name="twitter:image" content="https://booksforagents.com/og.png" />
+
+        <script type="application/ld+json">
+            {"@context":"https://schema.org","@type":"WebSite","name":"Books for Agents","url":"https://booksforagents.com/"}
+        </script>
 
         <!-- Favicon -->
         <link
@@ -1583,7 +1593,13 @@
                     <div>
                         <div class="section-label">Sample books</div>
                         <div class="section-title">See what agents get</div>
-                        <div class="section-desc">Click a book to preview the structured summary an agent receives.</div>
+                        <div class="section-desc">Click a book to preview the structured summary an agent receives, or browse
+                            <a href="/books">all book summaries</a> by category:
+                            <a href="/categories/business">business</a>,
+                            <a href="/categories/psychology">psychology</a>,
+                            <a href="/categories/technology">technology</a> and
+                            <a href="/categories/self-improvement">self-improvement</a>.
+                            Have a problem to solve? Find <a href="/topics">frameworks by topic</a>.</div>
                     </div>
                 </div>
                 <div class="catalog-grid">
@@ -1781,6 +1797,9 @@
                         </div>
                     </div>
                     <div class="footer-links">
+                        <a href="/books">All books</a>
+                        <a href="/topics">Topics</a>
+                        <a href="/guides/book-summaries-mcp-server">MCP setup</a>
                         <a
                             href="https://github.com/danpalmieri/books-for-agents"
                             target="_blank"
