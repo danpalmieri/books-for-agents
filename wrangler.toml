@@ -35,3 +35,8 @@ name = "SUGGEST_LIMITER"
 type = "ratelimit"
 namespace_id = "1002"
 simple = { limit = 10, period = 60 }
+
+# `wrangler dev` reports the production host over http, which would trigger the
+# redirect to https. Report https instead.
+[dev]
+upstream_protocol = "https"

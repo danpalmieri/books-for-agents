@@ -1,0 +1,124 @@
+// Home page: live search, library filter, setup tabs and the 3D shelf.
+{
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...kids);
+    return e;
+  };
+  const books = JSON.parse($('catalog').textContent);
+  const bySlug = Object.fromEntries(books.map((b) => [b.s, b]));
+  const press = (buttons, active) => buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === active)));
+
+  // Ask
+  let asked = 0;
+  async function ask(query) {
+    const id = ++asked;
+    $('ans').setAttribute('aria-busy', 'true');
+    let results;
+    try {
+      const res = await fetch('/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'search_books', arguments: { query, limit: 3 } } }),
+      });
+      results = JSON.parse((await res.json()).result.content[0].text).results ?? [];
+    } catch {
+      results = null;
+    }
+    if (id !== asked) return;
+    $('ans').removeAttribute('aria-busy');
+    if (!results?.length) {
+      $('ans').replaceChildren(el('p', { className: 'miss', textContent: results ? 'No book in the library answers that yet.' : 'The search did not respond. Try again in a moment.' }));
+      return;
+    }
+    $('ans').replaceChildren(
+      ...results.map((r) => {
+        const b = { s: r.slug, t: r.title.split(': ')[0], a: r.author, c: r.category };
+        const text = el('div', {}, el('h3', { textContent: b.t }), el('div', { className: 'by' }, el('span', { textContent: b.a }), el('b', { textContent: r.relevanceScore.toFixed(2) })));
+        if (r.oneLiner) text.append(el('p', { textContent: r.oneLiner }));
+        return el('a', { className: 'hit', href: `/books/${b.s}` }, drawCover(b, 340), text);
+      }),
+    );
+  }
+  const questions = [...$('qs').children];
+  questions.forEach((b) => b.addEventListener('click', () => { press(questions, b); $('q').value = ''; ask(b.textContent); }));
+  $('ask-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = $('q').value.trim();
+    if (!q) return $('q').focus();
+    press(questions, null);
+    ask(q);
+  });
+  // The first question is asked when the section comes near the screen.
+  const near = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    near.disconnect();
+    if (!asked) coverFonts.then(() => { if (!asked) questions[0].click(); });
+  }, { rootMargin: '500px' });
+  near.observe($('ask'));
+
+  // Library
+  const cats = [...$('cats').children];
+  let category = 'all';
+  function filter() {
+    const q = $('find').value.trim().toLowerCase();
+    const list = books.filter((b) => (category === 'all' || b.c === category) && `${b.f} ${b.a}`.toLowerCase().includes(q));
+    $('wall').replaceChildren(...list.flatMap((b, i) => {
+      const a = el('a', { href: `/books/${b.s}`, textContent: b.t });
+      return i ? [el('i', { textContent: '/' }), ' ', a] : [a];
+    }));
+    $('none').hidden = list.length > 0;
+  }
+  cats.forEach((b) => b.addEventListener('click', () => { category = b.dataset.c; press(cats, b); filter(); }));
+  $('find').addEventListener('input', filter);
+
+  const peek = $('peek'), covers = {}, mouse = matchMedia('(hover: hover) and (pointer: fine)');
+  let shown = '';
+  $('wall').addEventListener('pointermove', (e) => {
+    const a = e.target.closest('a');
+    if (!a || !mouse.matches) return peek.classList.remove('on');
+    const slug = a.pathname.split('/').pop();
+    if (shown !== slug) { shown = slug; peek.replaceChildren((covers[slug] ??= drawCover(bySlug[slug], 420))); }
+    const x = Math.min(innerWidth - 230, e.clientX + 28);
+    const y = e.clientY > 352 ? e.clientY - 340 : Math.min(innerHeight - 330, e.clientY + 30);
+    peek.style.transform = `translate(${x}px,${y}px) rotate(${Math.max(-6, Math.min(6, e.movementX * 0.5))}deg)`;
+    peek.classList.add('on');
+  });
+  $('wall').addEventListener('pointerleave', () => peek.classList.remove('on'));
+
+  // Connect
+  const tabs = [...$('tabs').children], panes = [...document.querySelectorAll('.pane')];
+  tabs.forEach((b, i) => b.addEventListener('click', () => { press(tabs, b); panes.forEach((p, j) => (p.hidden = i !== j)); }));
+  panes.forEach((p) => {
+    const b = p.querySelector('.copy');
+    b.addEventListener('click', () => copyText(b, p.querySelector('code').textContent));
+  });
+
+  // Shelf. The order mixes the four cloths and is the same on every visit.
+  const r = rng('shelf 7');
+  const row = books.map((b) => [r(), b]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const start = Math.max(0, row.findIndex((b) => b.s === 'deep-work'));
+
+  // Without WebGL, the same books stand as a flat row.
+  function flatShelf() {
+    const n = Math.ceil(innerWidth / 36);
+    const shelf = el('div', { className: 'flat' }, ...Array.from({ length: Math.min(n, row.length) }, (_, i) => {
+      const c = el('canvas', { width: 128, height: 860 });
+      return paint(c, row[i], 'color', 'spine');
+    }));
+    $('stage').replaceChildren(shelf);
+  }
+  addEventListener('load', () => coverFonts.then(() => {
+    const s = el('script', { src: 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js', integrity: 'sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O', crossOrigin: 'anonymous' });
+    s.onerror = flatShelf;
+    s.onload = () => {
+      const shelf = startShelf(row, start, (b) => { $('now-t').textContent = b.t; $('now-a').textContent = b.a; $('now-link').href = `/books/${b.s}`; });
+      if (!shelf) return flatShelf();
+      $('now').hidden = false;
+      $('next').addEventListener('click', shelf.next);
+      $('prev').addEventListener('click', shelf.prev);
+    };
+    document.head.append(s);
+  }));
+}

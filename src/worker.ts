@@ -12,8 +12,21 @@ import { generateBook, listBacklog } from "./tools/generate-book.js";
 import { submitBook } from "./tools/submit-book.js";
 import { suggestBook } from "./tools/suggest-book.js";
 import { listBooksByAuthor } from "./tools/list-books-by-author.js";
+import { renderHome } from "./pages/home.js";
 import { renderBookPage } from "./pages/book-detail.js";
 import { renderSitemap } from "./pages/sitemap.js";
+import {
+  CATEGORIES,
+  isCategory,
+  renderAuthorPage,
+  renderBooksIndex,
+  renderCategoryPage,
+  renderTopicPage,
+  renderTopicsIndex,
+} from "./pages/hubs.js";
+import { TOPICS } from "./pages/topics.js";
+import { MCP_GUIDE_PATH, renderMcpGuide } from "./pages/mcp-guide.js";
+import { SITE_URL, authorsWithPages } from "./utils/seo.js";
 import { renderNotFoundPage } from "./pages/not-found.js";
 
 interface RateLimiter {
@@ -386,6 +399,65 @@ async function handleMessage(
   }
 }
 
+// --- Site pages ---
+
+/** Render the HTML page at `pathname`, or null when it isn't a site page. */
+async function renderSitePage(pathname: string, store: BookStore): Promise<Response | null> {
+  if (pathname === "/") return html(renderHome(await store.getListings()));
+  if (pathname === "/books") return html(renderBooksIndex(await store.getListings()));
+  if (pathname === "/topics") return html(renderTopicsIndex());
+  if (pathname === MCP_GUIDE_PATH) {
+    return html(renderMcpGuide((await store.getAllSlugs()).length));
+  }
+
+  const match = pathname.match(/^\/(books|categories|authors|topics)\/([a-z0-9-]+)$/);
+  if (!match) return null;
+  const [, section, slug] = match;
+
+  switch (section) {
+    case "books": {
+      const [book, listings] = await Promise.all([store.getBySlug(slug), store.getListings()]);
+      if (book) return html(renderBookPage(book, listings));
+      break;
+    }
+    case "categories": {
+      if (!isCategory(slug)) break;
+      const books = (await store.getListings()).filter((b) => b.category === slug);
+      return html(renderCategoryPage(slug, books));
+    }
+    case "authors": {
+      const author = authorsWithPages(await store.getListings()).find((a) => a.slug === slug);
+      if (author) return html(renderAuthorPage(author));
+      break;
+    }
+    case "topics": {
+      const topic = TOPICS.find((t) => t.slug === slug);
+      if (topic) {
+        return html(renderTopicPage(topic, await store.getBySlugs(topic.books.map((b) => b.slug))));
+      }
+      break;
+    }
+  }
+  return html(renderNotFoundPage(), 404);
+}
+
+async function buildSitemap(store: BookStore): Promise<string> {
+  const listings = await store.getListings();
+  return renderSitemap(
+    [
+      { path: "/" },
+      { path: "/books" },
+      { path: "/topics" },
+      { path: MCP_GUIDE_PATH },
+      ...Object.keys(CATEGORIES).map((c) => ({ path: `/categories/${c}` })),
+      ...TOPICS.map((t) => ({ path: `/topics/${t.slug}` })),
+      ...authorsWithPages(listings).map((a) => ({ path: `/authors/${a.slug}` })),
+      ...listings.map((b) => ({ path: `/books/${b.slug}`, lastmod: b.updatedAt })),
+    ],
+    SITE_URL
+  );
+}
+
 // --- Fetch Handler ---
 
 export default {
@@ -398,6 +470,17 @@ export default {
     const store = new D1BookStore(env.DB, env.VECTORIZE, env.AI);
 
     const url = new URL(request.url);
+    const isRead = request.method === "GET" || request.method === "HEAD";
+
+    // Pages live on https only. /mcp is left alone so existing clients keep working.
+    if (
+      isRead &&
+      url.protocol === "http:" &&
+      url.origin === SITE_URL.replace("https:", "http:") &&
+      url.pathname !== "/mcp"
+    ) {
+      return Response.redirect(`${SITE_URL}${url.pathname}${url.search}`, 301);
+    }
 
     // Admin: reindex Vectorize embeddings
     if (request.method === "POST" && url.pathname === "/_admin/reindex") {
@@ -436,7 +519,7 @@ export default {
     }
 
     // Health check / info
-    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/mcp")) {
+    if (request.method === "GET" && url.pathname === "/mcp") {
       const slugs = await store.getAllSlugs();
       return json({
         name: "books-for-agents",
@@ -481,8 +564,6 @@ export default {
       return new Response(null, { status: 200, headers: CORS_HEADERS });
     }
 
-    const baseUrl = url.origin;
-
     // Catalog API
     if (request.method === "GET" && url.pathname === "/api/catalog") {
       const books = await store.getRecentBooksMeta(100);
@@ -497,19 +578,17 @@ export default {
     }
 
     // Sitemap
-    if (request.method === "GET" && url.pathname === "/sitemap.xml") {
-      const slugs = await store.getAllSlugs();
-      return xml(renderSitemap(slugs, baseUrl));
+    if (isRead && url.pathname === "/sitemap.xml") {
+      return xml(await buildSitemap(store));
     }
 
-    // Book detail page
-    const bookMatch = url.pathname.match(/^\/books\/([a-z0-9-]+)$/);
-    if (request.method === "GET" && bookMatch) {
-      const book = await store.getBySlug(bookMatch[1]);
-      if (book) {
-        return html(renderBookPage(book, baseUrl));
+    if (isRead) {
+      // /books/ and /books are one page: keep a single URL for it.
+      if (/^\/(books|categories|authors|topics|guides)\/(.*\/)?$/.test(url.pathname)) {
+        return Response.redirect(`${url.origin}${url.pathname.replace(/\/+$/, "")}${url.search}`, 301);
       }
-      return html(renderNotFoundPage(baseUrl), 404);
+      const page = await renderSitePage(url.pathname, store);
+      if (page) return page;
     }
 
     return json({ error: "Not found" }, 404);
