@@ -26,8 +26,9 @@ export function renderMcpGuide(bookCount: number): string {
       "Give Claude, ChatGPT, Cursor or any MCP client access to structured book summaries. Free remote server, no API key. Setup steps and example prompts.",
     path: MCP_GUIDE_PATH,
     crumbs: [{ name: "Books for Agents", path: "/" }, { name: "Book summaries MCP server" }],
-    body: `<h1>Book summaries MCP server: setup guide</h1>
-      <p class="intro">Books for Agents is a free, open source MCP server that gives AI agents access to ${bookCount} structured <a href="/books">book summaries</a>. It runs remotely and needs no API key, so connecting takes one URL.</p>
+    heading: "Book summaries MCP server: setup guide",
+    intro: `Books for Agents is a free, open source MCP server that gives AI agents access to ${bookCount} structured <a href="/books">book summaries</a>. It runs remotely and needs no API key, so connecting takes one URL.`,
+    body: `<div class="prose">
       ${code(MCP_URL)}
 
       <h2>What your agent can do with it</h2>
@@ -65,6 +66,7 @@ export function renderMcpGuide(bookCount: number): string {
       <h3>Can I add a book?</h3>
       <p>Yes. A connected agent can suggest a title or submit a summary, which is checked against the content rules before it is published.</p>
       <h3>Can I reuse the content?</h3>
-      <p>The code is MIT licensed and the summaries are CC BY-SA 4.0. Both are on <a href="https://github.com/danpalmieri/books-for-agents">GitHub</a>.</p>`,
+      <p>The code is MIT licensed and the summaries are CC BY-SA 4.0. Both are on <a href="https://github.com/danpalmieri/books-for-agents">GitHub</a>.</p>
+      </div>`,
   });
 }

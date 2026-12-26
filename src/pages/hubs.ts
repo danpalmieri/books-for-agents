@@ -2,7 +2,7 @@ import type { Book } from "../types.js";
 import type { BookListing } from "../store/book-store.js";
 import type { Topic } from "./topics.js";
 import { TOPICS } from "./topics.js";
-import { renderPage } from "./layout.js";
+import { coverSlot, renderPage, shortTitle } from "./layout.js";
 import { SITE_URL, escapeHtml, jsonLdScript, authorsWithPages } from "../utils/seo.js";
 import type { AuthorEntry } from "../utils/seo.js";
 import { VALID_CATEGORIES } from "../utils/validation.js";
@@ -40,12 +40,24 @@ export function isCategory(value: string): value is keyof typeof CATEGORIES {
   return Object.hasOwn(CATEGORIES, value);
 }
 
+/** One book with its cover beside the text. */
+function entry(book: Parameters<typeof coverSlot>[0], html: string): string {
+  return `<section class="entry">
+      ${coverSlot(book)}
+      <div>
+      <h2><a href="/books/${book.slug}">${escapeHtml(book.title)}</a></h2>
+      ${html}
+      <p><a href="/books/${book.slug}">Read the ${escapeHtml(shortTitle(book.title).replace(/^The /, ""))} summary</a></p>
+      </div>
+    </section>`;
+}
+
 function cards(books: BookListing[]): string {
   return `<div class="cards">
         ${books
           .map(
             (b) =>
-              `<a class="card" href="/books/${b.slug}"><strong>${escapeHtml(b.title)}</strong><span>${escapeHtml(b.author)}</span></a>`
+              `<a class="card" href="/books/${b.slug}">${coverSlot(b)}<strong>${escapeHtml(b.title)}</strong><span>${escapeHtml(b.author)}</span></a>`
           )
           .join("\n        ")}
       </div>`;
@@ -86,9 +98,10 @@ export function renderBooksIndex(books: BookListing[]): string {
     description: `Browse ${books.length} free book summaries on business, psychology, technology and self-improvement, with key ideas, frameworks and quotes.`,
     path: "/books",
     crumbs: [HOME, { name: "Books" }],
-    body: `<h1>All book summaries</h1>
-      <p class="intro">${booksLabel(books.length)}, each broken into key ideas, frameworks, quotes, related books and when to use it. Read them here, or <a href="/guides/book-summaries-mcp-server">connect your AI agent</a> to search them.</p>
-      <h2>Browse by topic</h2>
+    theme: "self-improvement",
+    heading: "All book summaries",
+    intro: `${booksLabel(books.length)}, each broken into key ideas, frameworks, quotes, related books and when to use it. Read them here, or <a href="/guides/book-summaries-mcp-server">connect your AI agent</a> to search them.`,
+    body: `<h2>Browse by topic</h2>
       ${pills(TOPICS.map((t) => ({ name: t.name, path: `/topics/${t.slug}` })))}
       ${groups
         .map(
@@ -116,9 +129,10 @@ export function renderCategoryPage(
     description: intro,
     path: `/categories/${category}`,
     crumbs: [HOME, BOOKS, { name }],
-    body: `<h1>${name} book summaries</h1>
-      <p class="intro">${intro}</p>
-      ${cards(books)}
+    theme: category,
+    heading: `${name} book summaries`,
+    intro,
+    body: `${cards(books)}
       <h2>Other categories</h2>
       ${pills(
         VALID_CATEGORIES.filter((c) => c !== category).map((c) => ({
@@ -131,20 +145,16 @@ export function renderCategoryPage(
 }
 
 export function renderAuthorPage(author: AuthorEntry): string {
-  const name = escapeHtml(author.name);
-  const titles = author.books.map((b) => b.title.split(": ")[0]).join(", ");
+  const titles = author.books.map((b) => shortTitle(b.title)).join(", ");
   return renderPage({
     title: `${author.name} Book Summaries`,
     description: `Summaries of ${booksLabel(author.books.length)} by ${author.name}: ${titles}. Key ideas, frameworks and quotes from each.`,
     path: `/authors/${author.slug}`,
     crumbs: [HOME, BOOKS, { name: author.name }],
-    body: `<h1>${name} book summaries</h1>
-      ${author.books
-        .map(
-          (b) => `<h2><a href="/books/${b.slug}">${escapeHtml(b.title)}</a></h2>
-      ${b.oneLiner ? `<p>${escapeHtml(b.oneLiner)}</p>` : ""}
-      <p><a href="/books/${b.slug}">Read the ${escapeHtml(b.title.split(": ")[0])} summary</a></p>`
-        )
+    heading: `${author.name} book summaries`,
+    intro: `${booksLabel(author.books.length)} in the library, with key ideas, frameworks and quotes from each.`,
+    body: `${author.books
+        .map((b) => entry(b, b.oneLiner ? `<p>${escapeHtml(b.oneLiner)}</p>` : ""))
         .join("\n      ")}
       ${itemList(author.books)}`,
   });
@@ -157,12 +167,14 @@ export function renderTopicsIndex(): string {
       "Find the right framework for the problem in front of you: prioritization, decisions, habits, focus, startups, leadership, software and persuasion.",
     path: "/topics",
     crumbs: [HOME, { name: "Topics" }],
-    body: `<h1>Frameworks by topic</h1>
-      <p class="intro">Start from the problem instead of the book. Each topic compares a few books and lists the frameworks you will find in each one.</p>
-      <div class="cards">
+    theme: "technology",
+    heading: "Frameworks by topic",
+    intro:
+      "Start from the problem instead of the book. Each topic compares a few books and lists the frameworks you will find in each one.",
+    body: `<div class="topics">
         ${TOPICS.map(
           (t) =>
-            `<a class="card" href="/topics/${t.slug}"><strong>${escapeHtml(t.name)}</strong><span>${booksLabel(t.books.length)}</span></a>`
+            `<a href="/topics/${t.slug}"><strong>${escapeHtml(t.name)}</strong><span>${booksLabel(t.books.length)}</span></a>`
         ).join("\n        ")}
       </div>`,
   });
@@ -188,22 +200,23 @@ export function renderTopicPage(topic: Topic, books: Map<string, Book>): string 
     description: topic.description,
     path: `/topics/${topic.slug}`,
     crumbs: [HOME, { name: "Topics", path: "/topics" }, { name: topic.name }],
-    body: `<h1>${escapeHtml(topic.heading)}</h1>
-      <p class="intro">${escapeHtml(topic.intro)}</p>
-      ${picks
+    theme: "technology",
+    heading: topic.heading,
+    intro: escapeHtml(topic.intro),
+    body: `${picks
         .map(({ book, note }) => {
-          const { slug, title, author } = book.metadata;
           const frameworks = frameworkNames(book);
-          return `<h2><a href="/books/${slug}">${escapeHtml(title)}</a></h2>
-      <p class="byline">by ${escapeHtml(author)}</p>
+          return entry(
+            book.metadata,
+            `<p class="byline">by ${escapeHtml(book.metadata.author)}</p>
       <p>${escapeHtml(note)}</p>
       ${
         frameworks.length > 0
           ? `<h3>Frameworks in this summary</h3>
       <ul>${frameworks.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>`
           : ""
-      }
-      <p><a href="/books/${slug}">Read the ${escapeHtml(title.split(": ")[0])} summary</a></p>`;
+      }`
+          );
         })
         .join("\n      ")}
       <h2>Other topics</h2>

@@ -21,6 +21,8 @@ export interface BookListing {
   tags: string[];
   oneLiner: string;
   updatedAt: string | null;
+  /** Characters in the summary. */
+  length: number;
 }
 
 export interface BookStore {

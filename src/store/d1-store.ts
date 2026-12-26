@@ -377,10 +377,11 @@ export class D1BookStore implements BookStore {
   async getListings(): Promise<BookListing[]> {
     const { results } = await this.db
       .prepare(
-        "SELECT slug, title, author, category, tags, one_liner, updated_at FROM books ORDER BY title"
+        "SELECT slug, title, author, category, tags, one_liner, updated_at, length(content) AS length FROM books ORDER BY title"
       )
       .all<Pick<BookRow, "slug" | "title" | "author" | "category" | "tags" | "one_liner"> & {
         updated_at: string | null;
+        length: number;
       }>();
     return results.map((row) => ({
       slug: row.slug,
@@ -390,6 +391,7 @@ export class D1BookStore implements BookStore {
       tags: parseTags(row.tags),
       oneLiner: row.one_liner,
       updatedAt: row.updated_at,
+      length: row.length,
     }));
   }
 

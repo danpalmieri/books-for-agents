@@ -35,7 +35,8 @@ All book data lives in D1. `submit_book` parses markdown content and inserts dir
 - `src/store/book-store.ts`: `BookStore` interface with read and write methods.
 - `src/store/d1-store.ts`: `D1BookStore` — D1 implementation with FTS5 search, Vectorize hybrid search, and write methods (`insertBook`, `insertBacklogEntry`, `updateBacklogStatus`).
 - `src/tools/`: Each tool is a pure function receiving `BookStore` and returning results.
-- `src/pages/`: Server-rendered site pages. `layout.ts` holds the shared head, footer and CSS; `hubs.ts` renders `/books`, `/categories/*`, `/authors/*` and `/topics/*`; `topics.ts` is the curated topic content (add a topic there and it gets a page, links and a sitemap entry).
+- `src/pages/`: Server-rendered site pages. `home.ts` renders `/`; `layout.ts` holds the shared head, nav, footer and page shell; `hubs.ts` renders `/books`, `/categories/*`, `/authors/*` and `/topics/*`; `book-detail.ts` renders `/books/:slug` and treats submitted Markdown as untrusted (raw HTML is escaped, links limited to http(s) and site paths); `topics.ts` is the curated topic content (add a topic there and it gets a page, links and a sitemap entry).
+- `public/`: Static assets. `site.css` is the only stylesheet. `cover.js` draws each book's cover from its slug, title and category; `hero.js` is the three.js shelf on the home page; `home.js` and `book.js` add interaction. Every page must work without these scripts.
 - `src/utils/seo.ts`: Titles, descriptions, canonical origin (`SITE_URL`), author splitting and related-book selection.
 - `src/types.ts`: Core `Book` and `BookMetadata` interfaces.
 

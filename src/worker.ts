@@ -12,6 +12,7 @@ import { generateBook, listBacklog } from "./tools/generate-book.js";
 import { submitBook } from "./tools/submit-book.js";
 import { suggestBook } from "./tools/suggest-book.js";
 import { listBooksByAuthor } from "./tools/list-books-by-author.js";
+import { renderHome } from "./pages/home.js";
 import { renderBookPage } from "./pages/book-detail.js";
 import { renderSitemap } from "./pages/sitemap.js";
 import {
@@ -33,7 +34,6 @@ interface RateLimiter {
 }
 
 interface Env {
-  ASSETS: { fetch(request: Request): Promise<Response> };
   DB: D1Database;
   VECTORIZE: Vectorize;
   AI: Ai;
@@ -403,6 +403,7 @@ async function handleMessage(
 
 /** Render the HTML page at `pathname`, or null when it isn't a site page. */
 async function renderSitePage(pathname: string, store: BookStore): Promise<Response | null> {
+  if (pathname === "/") return html(renderHome(await store.getListings()));
   if (pathname === "/books") return html(renderBooksIndex(await store.getListings()));
   if (pathname === "/topics") return html(renderTopicsIndex());
   if (pathname === MCP_GUIDE_PATH) {
@@ -479,11 +480,6 @@ export default {
       url.pathname !== "/mcp"
     ) {
       return Response.redirect(`${SITE_URL}${url.pathname}${url.search}`, 301);
-    }
-
-    // The home page is a static asset routed through the Worker for the redirect above.
-    if (isRead && url.pathname === "/") {
-      return env.ASSETS.fetch(request);
     }
 
     // Admin: reindex Vectorize embeddings
