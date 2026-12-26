@@ -20,7 +20,6 @@ export interface BookListing {
   category: string;
   tags: string[];
   oneLiner: string;
-  updatedAt: string | null;
   /** Characters in the summary. */
   length: number;
 }

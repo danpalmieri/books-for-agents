@@ -452,7 +452,7 @@ async function buildSitemap(store: BookStore): Promise<string> {
       ...Object.keys(CATEGORIES).map((c) => ({ path: `/categories/${c}` })),
       ...TOPICS.map((t) => ({ path: `/topics/${t.slug}` })),
       ...authorsWithPages(listings).map((a) => ({ path: `/authors/${a.slug}` })),
-      ...listings.map((b) => ({ path: `/books/${b.slug}`, lastmod: b.updatedAt })),
+      ...listings.map((b) => ({ path: `/books/${b.slug}` })),
     ],
     SITE_URL
   );

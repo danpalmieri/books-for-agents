@@ -377,10 +377,9 @@ export class D1BookStore implements BookStore {
   async getListings(): Promise<BookListing[]> {
     const { results } = await this.db
       .prepare(
-        "SELECT slug, title, author, category, tags, one_liner, updated_at, length(content) AS length FROM books ORDER BY title"
+        "SELECT slug, title, author, category, tags, one_liner, length(content) AS length FROM books ORDER BY title"
       )
       .all<Pick<BookRow, "slug" | "title" | "author" | "category" | "tags" | "one_liner"> & {
-        updated_at: string | null;
         length: number;
       }>();
     return results.map((row) => ({
@@ -390,7 +389,6 @@ export class D1BookStore implements BookStore {
       category: row.category,
       tags: parseTags(row.tags),
       oneLiner: row.one_liner,
-      updatedAt: row.updated_at,
       length: row.length,
     }));
   }
@@ -474,8 +472,8 @@ export class D1BookStore implements BookStore {
   async insertBook(book: Book): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO books (slug, title, author, year, category, tags, language, isbn, content, one_liner, section_ideas, section_frameworks, section_quotes, section_connections, section_when_to_use, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO books (slug, title, author, year, category, tags, language, isbn, content, one_liner, section_ideas, section_frameworks, section_quotes, section_connections, section_when_to_use)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         book.metadata.slug,
@@ -492,8 +490,7 @@ export class D1BookStore implements BookStore {
         book.sections.frameworks,
         book.sections.quotes,
         book.sections.connections,
-        book.sections.whenToUse,
-        new Date().toISOString().slice(0, 10)
+        book.sections.whenToUse
       )
       .all();
 
