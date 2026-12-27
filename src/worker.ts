@@ -12,9 +12,11 @@ import { generateBook, listBacklog } from "./tools/generate-book.js";
 import { submitBook } from "./tools/submit-book.js";
 import { suggestBook } from "./tools/suggest-book.js";
 import { listTranslationBacklog, submitTranslation, translateBook } from "./tools/translations.js";
+import { generateMindMap, getMindMap, submitMindMap } from "./tools/mind-maps.js";
 import { listBooksByAuthor } from "./tools/list-books-by-author.js";
 import { renderHome } from "./pages/home.js";
 import { renderBookPage } from "./pages/book-detail.js";
+import { renderMindMapPage } from "./pages/mind-map.js";
 import { renderSitemap } from "./pages/sitemap.js";
 import {
   isCategory,
@@ -29,7 +31,8 @@ import type { Lang } from "./i18n/lang.js";
 import { topicsIn } from "./i18n/topics.js";
 import { VALID_CATEGORIES } from "./utils/validation.js";
 import { MCP_GUIDE_PATH, renderMcpGuide } from "./pages/mcp-guide.js";
-import { SITE_URL, authorsWithPages } from "./utils/seo.js";
+import { SITE_URL, authorsWithPages, mindMapPath } from "./utils/seo.js";
+import { parseMindMap } from "./utils/mind-map.js";
 import { renderNotFoundPage } from "./pages/not-found.js";
 
 interface RateLimiter {
@@ -50,6 +53,7 @@ interface Env {
 const WRITE_TOOL_LIMITS: Record<string, { binding: "SUBMIT_LIMITER" | "SUGGEST_LIMITER"; window: string }> = {
   submit_book: { binding: "SUBMIT_LIMITER", window: "3 per minute" },
   submit_translation: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
+  submit_mind_map: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
   // These reserve backlog items.
   generate_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
   translate_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
@@ -296,6 +300,51 @@ const TOOLS = [
     },
   },
   {
+    name: "get_mind_map",
+    description:
+      "Read the mind map of a book: its ideas as a short nested list, much smaller than the full summary. Also returns the link to the interactive map, to share with people.",
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        slug: { type: "string", description: "Book slug" },
+        title: { type: "string", description: "Book title (partial match supported)" },
+        language: {
+          type: "string",
+          enum: ["en", "pt", "es"],
+          description: "Language of the map (default: en). Falls back to English when there is no map in it.",
+        },
+      },
+    },
+  },
+  {
+    name: "generate_mind_map",
+    description:
+      "Get a published summary and the rules to turn it into a mind map, in every language the book is published in. The agent writes the map with its own tokens, then calls submit_mind_map once per language.",
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        slug: { type: "string", description: "Book slug (omit to pick the next book without a map)" },
+      },
+    },
+  },
+  {
+    name: "submit_mind_map",
+    description:
+      "Publish the mind map of an existing book. Call this after generate_mind_map. English goes first; the other languages must keep the same items. The map is checked for size, language and fidelity to the summary. An existing map is not replaced. Returns the link to the interactive map. Rate limited to 10 per minute.",
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        slug: { type: "string", description: "Slug of the published book" },
+        language: { type: "string", enum: ["en", "pt", "es"], description: "Language of the map (default: en)" },
+        content: {
+          type: "string",
+          description: 'The map as a nested Markdown list, two spaces per level: "- Label: optional note"',
+        },
+      },
+      required: ["slug", "content"],
+    },
+  },
+  {
     name: "suggest_book",
     description:
       "Suggest a new book to add to the generation backlog. Inserts directly into the backlog. Must be a real, published book: title, author and category are validated, and duplicates against published books and existing backlog entries are rejected. Rate limited to 10 per minute.",
@@ -396,6 +445,12 @@ async function callTool(name: string, args: Record<string, unknown>, store: Book
       return translateBook(store, args as { slug?: string; language?: string; claim?: string });
     case "submit_translation":
       return submitTranslation(store, args as { slug: string; language: string; content: string });
+    case "get_mind_map":
+      return getMindMap(store, args as { slug?: string; title?: string; language?: string });
+    case "generate_mind_map":
+      return generateMindMap(store, args as { slug?: string });
+    case "submit_mind_map":
+      return submitMindMap(store, args as { slug: string; language?: string; content: string });
     case "suggest_book":
       return suggestBook(
         args as { title: string; author: string; category: string; year?: number; tags?: string[]; isbn?: string; reason?: string },
@@ -507,15 +562,19 @@ async function renderSitePage(pathname: string, store: BookStore): Promise<Respo
     return html(renderMcpGuide((await store.getAllSlugs()).length, lang));
   }
 
+  const mapped = path.match(/^\/books\/([a-z0-9-]+)\/mind-map$/);
+  if (mapped) return renderMindMap(mapped[1], lang, store);
+
   const match = path.match(/^\/(books|categories|authors|topics)\/([a-z0-9-]+)$/);
   if (!match) return lang === "en" ? null : html(renderNotFoundPage(lang), 404);
   const [, section, slug] = match;
 
   switch (section) {
     case "books": {
-      const [original, translations] = await Promise.all([
+      const [original, translations, mindMap] = await Promise.all([
         store.getBySlug(slug),
         store.getTranslationIndex(),
+        store.getMindMap(slug, lang),
       ]);
       if (!original) break;
       const langs = LANGS.filter(
@@ -532,7 +591,7 @@ async function renderSitePage(pathname: string, store: BookStore): Promise<Respo
         lang === "en" ? original : store.getTranslation(slug, lang),
         store.getListings(lang),
       ]);
-      if (book) return html(renderBookPage(book, listings, lang, langs, original.metadata.title));
+      if (book) return html(renderBookPage(book, listings, lang, langs, original.metadata.title, mindMap !== undefined));
       break;
     }
     case "categories": {
@@ -567,7 +626,26 @@ async function renderSitePage(pathname: string, store: BookStore): Promise<Respo
   return html(renderNotFoundPage(lang), 404);
 }
 
+async function renderMindMap(slug: string, lang: Lang, store: BookStore): Promise<Response> {
+  const langs = (await store.getMindMapIndex()).filter((m) => m.slug === slug).map((m) => m.lang);
+  if (!langs.includes(lang)) {
+    if (langs.length === 0) return html(renderNotFoundPage(lang), 404);
+    // Same as a book that is not translated yet.
+    return new Response(null, {
+      status: 302,
+      headers: { Location: `${SITE_URL}${mindMapPath(slug)}`, "Cache-Control": "public, max-age=300" },
+    });
+  }
+  const [book, content] = await Promise.all([
+    lang === "en" ? store.getBySlug(slug) : store.getTranslation(slug, lang),
+    store.getMindMap(slug, lang),
+  ]);
+  if (!book || !content) return html(renderNotFoundPage(lang), 404);
+  return html(renderMindMapPage(book, parseMindMap(content).branches, lang, LANGS.filter((l) => langs.includes(l))));
+}
+
 async function buildSitemap(store: BookStore): Promise<string> {
+  const mindMaps = await store.getMindMapIndex();
   const pagesIn = async (lang: Lang) => {
     const listings = await store.getListings(lang);
     return [
@@ -581,6 +659,9 @@ async function buildSitemap(store: BookStore): Promise<string> {
       ...listings
         .filter((b) => b.lang === lang)
         .map((b) => ({ path: `/books/${b.slug}`, lastmod: b.updatedAt })),
+      ...mindMaps
+        .filter((m) => m.lang === lang)
+        .map((m) => ({ path: mindMapPath(m.slug), lastmod: m.updatedAt })),
     ].map((page) => ({ ...page, path: localePath(lang, page.path) }));
   };
   return renderSitemap((await Promise.all(LANGS.map(pagesIn))).flat(), SITE_URL);

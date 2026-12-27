@@ -239,7 +239,7 @@ const LANGUAGE_WORDS: Record<Lang, Set<string>> = {
   es: new Set(["el", "los", "las", "una", "y", "es", "del", "en", "un", "al", "más"]),
 };
 
-function detectLanguage(text: string): Lang {
+export function detectLanguage(text: string): Lang {
   const counts: Record<Lang, number> = { en: 0, pt: 0, es: 0 };
   for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
     for (const lang of LANGS) if (LANGUAGE_WORDS[lang].has(word)) counts[lang]++;

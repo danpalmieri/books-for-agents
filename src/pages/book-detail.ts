@@ -11,6 +11,7 @@ import {
   bookPageTitle,
   escapeHtml,
   jsonLdScript,
+  mindMapPath,
   relatedBooks,
   slugify,
   splitAuthors,
@@ -78,14 +79,16 @@ function addChapterIds(html: string): { html: string; chapters: { id: string; na
 
 /**
  * `listings` is the whole catalog in `lang`, used to name and pick links to
- * other books. `langs` are the languages this book is published in.
+ * other books. `langs` are the languages this book is published in, and
+ * `hasMindMap` says if its map exists in `lang`.
  */
 export function renderBookPage(
   book: Book,
   listings: BookListing[],
   lang: Lang,
   langs: Lang[],
-  originalTitle: string
+  originalTitle: string,
+  hasMindMap: boolean
 ): string {
   const t = UI[lang].book;
   const m = book.metadata;
@@ -175,6 +178,7 @@ export function renderBookPage(
             <p class="who">${t.whoHtml(authorHtml, m.year)}${originalTitle !== m.title ? `. ${t.original}: <span lang="en">${escapeHtml(originalTitle)}</span>` : ""}</p>
             ${book.oneLiner ? `<p class="one">${escapeHtml(book.oneLiner)}</p>` : ""}
             ${m.tags.length > 0 ? `<p class="tags">${m.tags.map(escapeHtml).join(", ")}</p>` : ""}
+            ${hasMindMap ? `<p class="map-link"><a class="btn" href="${localePath(lang, mindMapPath(m.slug))}">${UI[lang].mindMap.open}</a></p>` : ""}
           </div>
           <div class="tilt" aria-hidden="true"><div class="vol" style="--th:${Math.round(20 + Math.min(book.content.length, 27000) / 750)}px"><div class="bd"></div><div class="pg"></div>${coverSlot(m)}</div></div>
         </div>

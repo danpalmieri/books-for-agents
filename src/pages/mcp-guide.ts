@@ -48,6 +48,7 @@ const GUIDE: Record<Lang, Guide> = {
         <li><code>search_books</code> finds books by topic, combining keywords and meaning.</li>
         <li><code>get_book</code> returns a full summary.</li>
         <li><code>get_book_section</code> returns only the ideas, frameworks, quotes, connections or use cases.</li>
+        <li><code>get_mind_map</code> returns the mind map of a book as a short list, with a link to the interactive map.</li>
         <li><code>list_categories</code> and <code>list_books_by_author</code> browse the catalog.</li>
         <li>Search and reading take a <code>language</code>: <code>en</code>, <code>pt</code> or <code>es</code>. Books not translated yet come back in English.</li>
       </ul>
@@ -98,6 +99,7 @@ const GUIDE: Record<Lang, Guide> = {
         <li><code>search_books</code> encontra livros por tema, combinando palavras-chave e significado.</li>
         <li><code>get_book</code> devolve o resumo completo.</li>
         <li><code>get_book_section</code> devolve só as ideias, os frameworks, as citações, as conexões ou os casos de uso.</li>
+        <li><code>get_mind_map</code> devolve o mapa mental do livro em uma lista curta, com o link do mapa interativo.</li>
         <li><code>list_categories</code> e <code>list_books_by_author</code> navegam pelo catálogo.</li>
         <li>A busca e a leitura aceitam <code>language</code>: <code>en</code>, <code>pt</code> ou <code>es</code>. Livros ainda sem tradução voltam em inglês.</li>
       </ul>
@@ -148,6 +150,7 @@ const GUIDE: Record<Lang, Guide> = {
         <li><code>search_books</code> encuentra libros por tema, combinando palabras clave y significado.</li>
         <li><code>get_book</code> devuelve el resumen completo.</li>
         <li><code>get_book_section</code> devuelve solo las ideas, los modelos, las citas, las conexiones o los casos de uso.</li>
+        <li><code>get_mind_map</code> devuelve el mapa mental del libro en una lista corta, con el enlace al mapa interactivo.</li>
         <li><code>list_categories</code> y <code>list_books_by_author</code> recorren el catálogo.</li>
         <li>La búsqueda y la lectura aceptan <code>language</code>: <code>en</code>, <code>pt</code> o <code>es</code>. Los libros sin traducir vuelven en inglés.</li>
       </ul>

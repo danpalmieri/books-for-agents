@@ -33,6 +33,8 @@ Your agent will call `suggest_book` to add it to the backlog after checking for 
 | `submit_book` | Publish the generated summary directly to the knowledge base |
 | `translate_book` | Get a published summary and the rules to translate it |
 | `submit_translation` | Publish a translation |
+| `generate_mind_map` | Get a published summary and the rules to turn it into a mind map |
+| `submit_mind_map` | Publish a mind map |
 | `list_translation_backlog` | See which books lack a Portuguese or Spanish version |
 
 ### Content guidelines

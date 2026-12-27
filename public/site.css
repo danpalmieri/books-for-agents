@@ -223,3 +223,45 @@ dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;font-size:14
  .entry{grid-template-columns:92px minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* mind map */
+.mm{--m0:#e2c98c;--m1:#e3a79f;--m2:#a5cdb8;--m3:#b4c3ea;--m4:#efe8da;--m5:#e0b38a;background:radial-gradient(75% 70% at 50% 45%,color-mix(in srgb,var(--c) 88%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 82%,#000));color:var(--on)}
+.t-business .mm,.t-psychology .mm{--m0:#7a1424;--m1:#12352b;--m2:#1d3266;--m3:#6a4410;--m4:#5a2350;--m5:#26080d}
+.mm-stage{padding:130px var(--pad) 60px}
+.mm-root{width:150px;margin-bottom:40px}
+.mm-stage ul{list-style:none;margin:0;padding:0}.mm-stage li{margin:0 0 14px}.mm-stage li li{padding-left:24px;margin-top:12px}
+.mm-t{font-weight:500}.mm-stage>.mm-cv>ul>li>.mm-n>.mm-t{font:400 30px/1 var(--disp)}
+.mm-n small{display:block;font-size:14px;line-height:1.35;opacity:.86}
+.mm-foot{display:flex;justify-content:space-between;align-items:end;gap:14px 40px;padding:26px var(--pad)}
+.mm-foot h1{font-size:clamp(28px,2.7vw,44px);line-height:1}.mm-foot p{font-size:15px;margin-top:6px}.mm-foot a{display:inline-block;padding:6px 0}
+.mm-tools{display:flex;gap:8px;flex:none}
+.mm-tools button{min-width:46px;height:46px;padding:0 16px;border:1px solid color-mix(in srgb,currentColor 45%,transparent);font-size:15px;white-space:nowrap;background:var(--c);transition:background .3s,color .3s}
+.mm-tools button:hover{background:var(--on);color:var(--c)}
+.mm-tools [data-do=in],.mm-tools [data-do=out]{padding:0;display:grid;place-items:center}
+.mm-tools svg{width:18px;fill:none;stroke:currentColor;stroke-width:1.5}
+.mm:has(.on){height:100svh;min-height:480px;position:relative;overflow:clip}
+.mm-stage.on{position:absolute;inset:0;padding:0;overflow:clip;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.mm-stage.drag{cursor:grabbing}
+/* The map fades out behind the menu and the title. */
+.mm-stage.on{--top:84px;--foot:118px;mask-image:linear-gradient(transparent calc(var(--top)*.7),#000 calc(var(--top) + 14px),#000 calc(100% - var(--foot) - 14px),transparent calc(100% - var(--foot)*.8))}
+.on .mm-cv{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+.on svg{position:absolute;overflow:visible;width:1px;height:1px;pointer-events:none}
+.on path{fill:none;stroke-width:1.25;stroke-linecap:round}.on path.l1{stroke-width:3}.on path.l2{stroke-width:1.75}
+.on .mm-root{position:absolute;left:0;top:0;margin:0;transform:translate(-50%,-50%);z-index:1}
+.on li,.on li li{margin:0;padding:0}
+.on .mm-n{position:absolute;left:0;top:0;width:max-content;max-width:230px}
+.on .mm-n.l1{max-width:250px}.on .mm-n.left{text-align:right}.on .mm-n.has{cursor:pointer}
+.on .mm-t{display:block;position:relative;width:100%;text-align:inherit;font-size:16.5px;line-height:1.25;padding:0 2px}
+.on .l1>.mm-t{font:400 32px/1 var(--disp)}.on .l3>.mm-t{font-size:15px;font-weight:400}
+.on .mm-n small{padding:8px 2px 0;text-wrap:balance}.on .l1 small{padding-top:13px}.on .mm-t{text-wrap:balance}
+.on .mm-t i{position:absolute;left:100%;bottom:-13px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--c);font:600 12px/20px var(--sans);text-align:center;transition:transform .3s}
+.on .left .mm-t i{left:auto;right:100%}
+.on .l1 .mm-t i{bottom:-17px}
+.on .open>.mm-t i{transform:scale(.35);color:transparent}
+.on .has:hover .mm-t i{transform:scale(1.2)}.on .open:hover>.mm-t i{transform:scale(.55)}
+.on~.mm-foot{position:absolute;inset:auto 0 0;pointer-events:none}.on~.mm-foot a,.on~.mm-foot .mm-tools{pointer-events:auto}
+.map-link{margin-top:30px}.t-business .map-link .btn,.t-psychology .map-link .btn{background:var(--dark);border-color:var(--dark);color:var(--ivory)}.t-business .map-link .btn:hover,.t-psychology .map-link .btn:hover{background:transparent;color:var(--dark)}
+@media(max-width:860px){
+ .mm-root{width:92px}.on .mm-n{max-width:210px}.on .mm-n.l1{max-width:200px}.on .l1>.mm-t{font-size:28px}
+ .mm-stage.on{--foot:158px}.mm-foot{flex-wrap:wrap;padding-block:16px}.mm-tools{width:100%}.mm-tools [data-do=all],.mm-tools [data-do=fit]{flex:1;padding:0 10px}
+}

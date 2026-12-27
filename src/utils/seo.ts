@@ -45,8 +45,17 @@ export function truncate(text: string, max = MAX_DESCRIPTION): string {
  * fits is used.
  */
 export function bookPageTitle(title: string, author: string, lang: Lang): string {
-  const variants = UI[lang].book.titles(title.split(": ")[0], splitAuthors(author)[0] ?? author);
+  return fitTitle(UI[lang].book.titles(title.split(": ")[0], splitAuthors(author)[0] ?? author));
+}
+
+/** The first title that search engines show whole. `variants` go from best to shortest. */
+export function fitTitle(variants: string[]): string {
   return variants.find((v) => v.length <= MAX_TITLE) ?? variants[variants.length - 1];
+}
+
+/** Path of a book's mind map, without the language prefix. */
+export function mindMapPath(slug: string): string {
+  return `/books/${slug}/mind-map`;
 }
 
 export function bookDescription(title: string, author: string, oneLiner: string, lang: Lang): string {

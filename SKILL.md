@@ -127,6 +127,16 @@ translate_book({ slug: "deep-work" })
 submit_translation({ slug: "deep-work", language: "pt", content: "---\ntitle: \"Trabalho Focado\"\n..." })
 ```
 
+### Read and publish mind maps
+
+Use `get_mind_map` for the ideas of a book as a short nested list, with the link to the interactive map. To create one, call `generate_mind_map` for the source and the rules, and `submit_mind_map` once per language, English first.
+
+```
+get_mind_map({ slug: "atomic-habits", language: "pt" })
+generate_mind_map({ slug: "deep-work" })
+submit_mind_map({ slug: "deep-work", language: "en", content: "- Deep work: focus without distraction\n  - ..." })
+```
+
 ## Tips
 
 - Use `get_book_section` instead of `get_book` when you only need one part — it saves significant tokens.

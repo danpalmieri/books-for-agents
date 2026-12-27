@@ -482,6 +482,28 @@ export class D1BookStore implements BookStore {
       );
   }
 
+  async getMindMap(slug: string, lang: Lang): Promise<string | undefined> {
+    const row = await this.db
+      .prepare("SELECT content FROM mind_maps WHERE slug = ? AND language = ?")
+      .bind(slug, lang)
+      .first<{ content: string }>();
+    return row?.content;
+  }
+
+  async getMindMapIndex(): Promise<{ slug: string; lang: Lang; updatedAt: string }[]> {
+    const { results } = await this.db
+      .prepare("SELECT slug, language AS lang, updated_at AS updatedAt FROM mind_maps ORDER BY slug, language")
+      .all<{ slug: string; lang: Lang; updatedAt: string }>();
+    return results;
+  }
+
+  async insertMindMap(slug: string, lang: Lang, content: string): Promise<void> {
+    await this.db
+      .prepare("INSERT INTO mind_maps (slug, language, content) VALUES (?, ?, ?)")
+      .bind(slug, lang, content)
+      .all();
+  }
+
   async toEnglish(query: string, from: TranslationLang): Promise<string> {
     if (!this.ai) return query;
     try {
