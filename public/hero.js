@@ -139,7 +139,7 @@ window.startShelf = function (books, start, onFocus) {
     ray.setFromCamera(v, cam);
     const hit = ray.intersectObjects(group.children)[0];
     if (!hit) return;
-    if (hit.object.userData.i === focus) location.href = `/books/${books[focus].s}`; else setFocus(hit.object.userData.i);
+    if (hit.object.userData.i === focus) location.href = books[focus].u; else setFocus(hit.object.userData.i);
   };
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
   new ResizeObserver(size).observe(stage);

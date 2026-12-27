@@ -90,7 +90,7 @@ list_backlog()
 
 ### Generate a book summary
 
-Use `generate_book` to get the template, example, metadata, and instructions needed to generate the next book summary. You can specify a title or let it pick the next pending one.
+Use `generate_book` to get the template, example, metadata, and instructions needed to generate the next book summary. You can specify a title or let it pick the next free one. The book is reserved for you for an hour. Pass the returned `claim` with the title to get it again or renew it.
 
 ```
 generate_book()
@@ -119,7 +119,7 @@ submit_book({
 
 ### Translate a published book
 
-Use `list_translation_backlog` to see the books without a Portuguese or Spanish version, `translate_book` to get the source and the rules, and `submit_translation` once per language to publish.
+Use `list_translation_backlog` to see the books without a Portuguese or Spanish version, `translate_book` to get the source and the rules, and `submit_translation` once per language to publish. What `translate_book` returns is reserved for you for an hour. Pass the returned `claim` with the slug to get it again or renew it.
 
 ```
 list_translation_backlog({ language: "pt" })
