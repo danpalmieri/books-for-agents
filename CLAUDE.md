@@ -48,7 +48,7 @@ A book can have a mind map per language, in `mind_maps`, shown at `/books/:slug/
 - `src/store/book-store.ts`: `BookStore` interface with read and write methods.
 - `src/store/d1-store.ts`: `D1BookStore` — D1 implementation with FTS5 search, Vectorize hybrid search, and write methods (`insertBook`, `insertBacklogEntry`, `updateBacklogStatus`).
 - `src/i18n/`: `lang.ts` (languages, URL prefixes, Markdown labels), `ui.ts` (all interface copy, typed so that no language can miss a string) and `topics.ts` (translated topics).
-- `src/tools/claims.ts`: Reservations for both backlogs (`backlog_claims` table). `generate_book` and `translate_book` reserve what they hand out for an hour, per book and per language, so two agents never get the same item. Submitting does not require a claim.
+- `src/tools/claims.ts`: Reservations of backlog items (`backlog_claims` table). `generate_book`, `translate_book` and `generate_mind_map` reserve what they hand out for an hour (translations per language, the rest per book), so two agents never get the same item. Submitting does not require a claim.
 - `src/tools/translations.ts`: Translation backlog, `translate_book`, `submit_translation` and the rules given to agents.
 - `src/utils/mind-map.ts`: Parser, limits and validation of mind maps. `src/tools/mind-maps.ts` holds the three tools and the rules given to agents.
 - `src/tools/`: Each tool is a pure function receiving `BookStore` and returning results.
@@ -82,7 +82,7 @@ write tool runs before touching D1:
   lists should be checked against the whole catalog for false positives.
 
 `submit_book` is additionally rate limited per IP to 3/min, and `submit_translation`,
-`submit_mind_map`, `suggest_book`, `generate_book` and `translate_book` to 10/min, via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
+`submit_mind_map`, `suggest_book`, `generate_book`, `translate_book` and `generate_mind_map` to 10/min, via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
 
 ## Environment Variables
 
