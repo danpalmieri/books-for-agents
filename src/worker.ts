@@ -224,7 +224,7 @@ const TOOLS = [
   {
     name: "submit_book",
     description:
-      "Publish a generated book summary directly to the knowledge base, in English, Portuguese and Spanish at once. Call this after generating content with generate_book. Submissions are validated: the slug must be lowercase-hyphenated, the frontmatter complete with a supported category, all five sections present and substantive, at least one \"**Practical application:**\", a one-sentence summary, and every [[slug]] cross-reference must already exist. Each translation must keep the structure of the English original. Rate limited to 3 per minute.",
+      "Publish a generated book summary directly to the knowledge base, in English, Portuguese and Spanish at once. Call this after generating content with generate_book. Submissions are validated: the slug must be lowercase-hyphenated, the frontmatter complete with a supported category, year and tags, any ISBN valid, all five sections present and substantive, a \"**Practical application:**\" in every key idea, a one-sentence summary, and every [[slug]] cross-reference must already exist. Each translation must keep the structure of the English original. Rate limited to 3 per minute.",
     inputSchema: {
       type: "object" as const,
       properties: {

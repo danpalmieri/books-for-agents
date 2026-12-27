@@ -570,22 +570,6 @@ export class D1BookStore implements BookStore {
     });
   }
 
-  async getTemplate(): Promise<string> {
-    const row = await this.db
-      .prepare("SELECT content FROM generation_assets WHERE name = ?")
-      .bind("template")
-      .first<{ content: string }>();
-    return row?.content ?? "";
-  }
-
-  async getExample(): Promise<string> {
-    const row = await this.db
-      .prepare("SELECT content FROM generation_assets WHERE name = ?")
-      .bind("example")
-      .first<{ content: string }>();
-    return row?.content ?? "";
-  }
-
   async insertBook(book: Book, translations: Translation[]): Promise<void> {
     const original = this.db
       .prepare(
