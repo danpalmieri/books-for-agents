@@ -2,12 +2,17 @@ import type { BookStore } from "../store/book-store.js";
 import { LANGS, LANG_NAMES, localePath } from "../i18n/lang.js";
 import type { Lang } from "../i18n/lang.js";
 import { SITE_URL, mindMapPath } from "../utils/seo.js";
+import { activeClaims, claimItems } from "./claims.js";
+import type { Claim } from "./claims.js";
 import { MIND_MAP_LIMITS, formatMindMap, parseMindMap, sameShape, validateMindMap } from "../utils/mind-map.js";
 
 const LANGUAGE_ERROR = { error: `language must be one of: ${LANGS.join(", ")}.` };
 
 const isLang = (value: unknown): value is Lang => LANGS.includes(value as Lang);
 const mapUrl = (slug: string, lang: Lang) => `${SITE_URL}${localePath(lang, mindMapPath(slug))}`;
+
+/** One reservation for the whole book: the other languages translate its English map. */
+const mapItem = (slug: string) => `map:${slug}`;
 
 interface PendingMap {
   slug: string;
@@ -73,14 +78,36 @@ function rules(missing: Lang[]): string {
   ].join("\n");
 }
 
-export async function generateMindMap(store: BookStore, input: { slug?: string }): Promise<object> {
+export async function generateMindMap(store: BookStore, input: { slug?: string; claim?: string }): Promise<object> {
   const pending = await pendingMaps(store);
-  const entry = input.slug ? pending.find((b) => b.slug === input.slug) : pending[0];
-  if (!entry) {
-    if (!input.slug) return { message: "Every book has a mind map." };
-    return (await store.getBySlug(input.slug))
+  if (!input.slug && pending.length === 0) return { message: "Every book has a mind map." };
+
+  const requested = input.slug ? pending.filter((b) => b.slug === input.slug) : pending;
+  if (requested.length === 0) {
+    return (await store.getBySlug(input.slug!))
       ? { error: `"${input.slug}" already has a mind map.`, suggestion: "Call get_mind_map to read it, or generate_mind_map() for the next book." }
       : { error: `No published book with slug "${input.slug}".`, suggestion: "Call search_books to find the slug." };
+  }
+
+  const claims = input.slug ? new Map<string, string>() : await activeClaims(store);
+  let entry: PendingMap | undefined;
+  let reservation: Claim | undefined;
+  for (const book of requested) {
+    if (claims.has(mapItem(book.slug))) continue;
+    // Another agent can take a book between the read above and the claim.
+    const attempt = await claimItems(store, [mapItem(book.slug)], input.slug ? input.claim : undefined);
+    if (attempt.items.length === 0) continue;
+    entry = book;
+    reservation = attempt;
+    break;
+  }
+  if (!entry || !reservation) {
+    return input.slug
+      ? {
+          error: `Another agent is already mapping "${input.slug}".`,
+          suggestion: "Call generate_mind_map without a slug to get the next free book. If you took this book yourself, pass the claim you received.",
+        }
+      : { message: "Every pending mind map is being made by another agent. Reservations expire after an hour." };
   }
 
   const needsEnglish = entry.missing.includes("en");
@@ -92,7 +119,12 @@ export async function generateMindMap(store: BookStore, input: { slug?: string }
     book: { slug: entry.slug, title: entry.title },
     languages: entry.missing,
     booksWithoutMap: pending.length,
-    instructions: rules(entry.missing),
+    claim: reservation.claim,
+    reservedUntil: reservation.reservedUntil,
+    instructions: [
+      `This book is reserved for you until ${reservation.reservedUntil}. If you need longer, call generate_mind_map again with the slug and your claim.`,
+      rules(entry.missing),
+    ].join("\n"),
     ...(needsEnglish ? { source: book!.content } : { englishMap: english }),
   };
 }
@@ -142,7 +174,7 @@ export async function submitMindMap(
     return {
       error: `Mind map rejected (${errors.length} problem${errors.length > 1 ? "s" : ""}).`,
       problems: errors,
-      suggestion: "Call generate_mind_map with this slug for the source and the rules, then resubmit the full map.",
+      suggestion: "Fix the problems and resubmit the full map. To see the source and the rules again, call generate_mind_map with the slug and your claim.",
     };
   }
 
@@ -150,6 +182,7 @@ export async function submitMindMap(
 
   const pending = await pendingMaps(store);
   const same = pending.find((b) => b.slug === slug);
+  if (!same) await store.releaseBacklogItem(mapItem(slug));
   return {
     success: true,
     slug,
@@ -157,7 +190,7 @@ export async function submitMindMap(
     url: mapUrl(slug, language),
     ...(same
       ? { nextAction: `Submit the same map in: ${same.missing.join(", ")}.` }
-      : pending[0] && { nextAction: `Call generate_mind_map() for the next book: "${pending[0].title}".` }),
+      : pending.length > 0 && { nextAction: "Call generate_mind_map() for the next free book." }),
   };
 }
 

@@ -57,6 +57,7 @@ const WRITE_TOOL_LIMITS: Record<string, { binding: "SUBMIT_LIMITER" | "SUGGEST_L
   // These reserve backlog items.
   generate_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
   translate_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
+  generate_mind_map: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
   suggest_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
 };
 
@@ -319,11 +320,15 @@ const TOOLS = [
   {
     name: "generate_mind_map",
     description:
-      "Get a published summary and the rules to turn it into a mind map, in every language the book is published in. The agent writes the map with its own tokens, then calls submit_mind_map once per language.",
+      "Get a published summary and the rules to turn it into a mind map, in every language the book is published in. The agent writes the map with its own tokens, then calls submit_mind_map once per language. The book is reserved for an hour, so no other agent gets it. Rate limited to 10 per minute.",
     inputSchema: {
       type: "object" as const,
       properties: {
-        slug: { type: "string", description: "Book slug (omit to pick the next book without a map)" },
+        slug: { type: "string", description: "Book slug (omit to pick the next free book without a map)" },
+        claim: {
+          type: "string",
+          description: "The claim from an earlier call, to get an item you already reserved again or renew it",
+        },
       },
     },
   },
@@ -448,7 +453,7 @@ async function callTool(name: string, args: Record<string, unknown>, store: Book
     case "get_mind_map":
       return getMindMap(store, args as { slug?: string; title?: string; language?: string });
     case "generate_mind_map":
-      return generateMindMap(store, args as { slug?: string });
+      return generateMindMap(store, args as { slug?: string; claim?: string });
     case "submit_mind_map":
       return submitMindMap(store, args as { slug: string; language?: string; content: string });
     case "suggest_book":

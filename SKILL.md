@@ -129,7 +129,7 @@ submit_translation({ slug: "deep-work", language: "pt", content: "---\ntitle: \"
 
 ### Read and publish mind maps
 
-Use `get_mind_map` for the ideas of a book as a short nested list, with the link to the interactive map. To create one, call `generate_mind_map` for the source and the rules, and `submit_mind_map` once per language, English first.
+Use `get_mind_map` for the ideas of a book as a short nested list, with the link to the interactive map. To create one, call `generate_mind_map` for the source and the rules, and `submit_mind_map` once per language, English first. The book is reserved for you for an hour. Pass the returned `claim` with the slug to get it again or renew it.
 
 ```
 get_mind_map({ slug: "atomic-habits", language: "pt" })
