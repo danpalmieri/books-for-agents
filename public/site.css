@@ -42,8 +42,9 @@ h1{font-size:clamp(52px,min(7.1vw,12.4vh),124px);line-height:.92}
 .now button{width:46px;height:46px;border:1px solid rgb(239 232 218/.4);display:grid;place-items:center;transition:background .3s,color .3s}
 .now button:hover{background:var(--ivory);color:var(--dark)}
 .now svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.5}
-.now a{width:280px;text-align:center;text-decoration:none;line-height:1.25}
-.now strong{display:block;font:400 25px/1.1 var(--disp)}
+.now a{width:380px;text-align:center;text-decoration:none;line-height:1.25;transition:opacity .45s ease}
+.now a.swap{opacity:0}
+.now strong{display:block;font:400 25px/1.2 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now span{font-size:14px;color:#e8cfc6}
 
 .ask{background:var(--ivory);color:var(--dark);padding:clamp(72px,9vw,150px) var(--pad)}
@@ -207,7 +208,8 @@ dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;font-size:14
  .hero-copy p{margin:16px 0 20px;font-size:16px}
  .acts{flex-wrap:nowrap;gap:10px}.acts .btn{padding:0 14px;font-size:15px;white-space:nowrap}
  .now{left:var(--pad);right:var(--pad);bottom:18px;justify-content:space-between}
- .now a{width:auto;flex:1}
+ .now a{width:auto;flex:1;min-width:0}
+ .now strong{font-size:22px;white-space:normal;text-wrap:balance}
  .stage::after{background:linear-gradient(0deg,var(--lac) 9%,transparent 24%)}
  .says,.wrap,.in-head,.con,.rd,.give .wrap2{grid-template-columns:minmax(0,1fr)}
  .tools,.find,.find input{width:100%}

@@ -68,14 +68,34 @@ window.startShelf = function (books, start, onFocus) {
     o.mats[0] = mat(tex(paint(cv(w, h), o.b, 'color'), true), tex(paint(cv(w, h), o.b, 'mask')));
   };
 
-  let focus = start, want = 0, row = 0, px = 0, py = 0, sx = 0, sy = 0, seen = true, narrow = false, raf = 0, last = 0, idle = 0, over = false;
+  // Critically damped spring: starts and stops gently, and can be redirected mid-way.
+  const at = (x) => ({ x, v: 0 });
+  const spring = (s, to, w, dt) => {
+    const d = s.x - to, k = (s.v + w * d) * dt, e = Math.exp(-w * dt);
+    s.v = (s.v - w * k) * e; s.x = to + (d + k) * e;
+  };
+  for (const o of vols) Object.assign(o, { out: at(0), turn: at(0), gap: at(0) });
+
+  const HOLD = 14; // seconds a book rests before the shelf moves on by itself
+  const row = at(0), sx = at(0), sy = at(0);
+  let focus = start, want = 0, px = 0, py = 0, seen = true, narrow = false, raf = 0, last = 0, idle = 0, over = false, auto = true, touched = false, drag = null;
   const wrap = (v) => v - total * Math.round(v / total);
-  const setFocus = (i, quiet) => {
-    focus = (i + books.length) % books.length; idle = 0;
-    dress(vols[focus]); want = row + wrap(vols[focus].x - row);
-    if (!quiet) onFocus(books[focus]);
+  // Covers are painted while the shelf rests, so that no frame is lost when a book comes out.
+  const ahead = (i) => {
+    const o = vols[(i + books.length) % books.length];
+    if (o.dressed) return;
+    dress(o);
+    R.initTexture(o.mats[0].map); R.initTexture(o.mats[0].roughnessMap);
+  };
+  const later = window.requestIdleCallback ?? ((f) => setTimeout(f, 200));
+  const setFocus = (i, self) => {
+    focus = (i + books.length) % books.length; idle = 0; auto = !!self;
+    ahead(focus); want = row.x + wrap(vols[focus].x - row.x);
+    onFocus(books[focus]);
     kick();
   };
+  // Once a visitor picks a book, the shelf stops moving on by itself.
+  const choose = (i) => { touched = true; setFocus(i); };
 
   function size() {
     const w = stage.clientWidth, h = stage.clientHeight;
@@ -91,60 +111,90 @@ window.startShelf = function (books, start, onFocus) {
 
   function frame(now) {
     raf = 0;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
-    const e = still.matches ? 1 : 1 - Math.exp(-dt * 4.2);
-    row += (want - row) * e; sx += (px - sx) * e; sy += (py - sy) * e;
-    if (!still.matches && !drag && !over) { idle += dt; if (idle > 6) setFocus(focus + 1); }
+    const dt = Math.min(0.04, Math.max(0, (now - last) / 1000)); last = now;
+    const calm = still.matches, held = drag && drag.moved > 6, chosen = vols[focus];
+    if (!calm && !touched && !drag && !over && (idle += dt) > HOLD) setFocus(focus + 1, true);
+    if (calm) {
+      row.x = want;
+      for (const o of vols) o.out.x = o.turn.x = o.gap.x = o === chosen ? 1 : 0;
+    } else {
+      spring(row, want, held ? 16 : auto ? 2 : 3.6, dt);
+      spring(sx, px, 2.4, dt); spring(sy, py, 2.4, dt);
+      // One book at a time: it closes, slides home, and only then does the next one slide out and open.
+      const pace = auto ? 1 : 1.8;
+      let open = 0, away = 0;
+      for (const o of vols) if (o !== vols[focus] || held) { open = Math.max(open, o.turn.x); away = Math.max(away, o.out.x); }
+      const near = Math.abs(want - row.x) < 0.9;
+      for (const o of vols) {
+        const on = o === vols[focus] && !held;
+        if (!on && o.out.x + o.turn.x + o.gap.x < 1e-4) { o.out.x = o.turn.x = o.gap.x = o.out.v = o.turn.v = o.gap.v = 0; continue; }
+        spring(o.gap, on || o.out.x > 0.12 ? 1 : 0, 2.6 * pace, dt);
+        spring(o.out, on ? (near && open < 0.12 ? 1 : Math.min(o.out.x, 1)) : o.turn.x > 0.16 ? Math.min(o.out.x, 1) : 0, 2.7 * pace, dt);
+        spring(o.turn, on && o.out.x > 0.74 && away < 0.5 ? 1 : 0, 2.5 * pace, dt);
+      }
+      if (vols[focus].turn.x > 0.98 && !drag) later(() => { ahead(focus + 1); });
+    }
+    // Neighbours give a sliding book a little room, and an open one more.
+    const parted = vols.filter((o) => o.gap.x > 0);
     for (const o of vols) {
-      o.out += ((o.i === focus ? 1 : 0) - o.out) * e;
-      const k = o.out, d = wrap(o.x - row), part = o.i === focus ? 0 : Math.sign(d) * 0.34 * Math.exp(-Math.abs(d) * 0.5);
-      const s = k * k * (3 - 2 * k);
+      const d = wrap(o.x - row.x);
+      let part = 0;
+      for (const g of parted) if (g !== o) { const a = wrap(o.x - g.x); part += (g.gap.x * 0.06 + g.turn.x * 0.28) * Math.tanh(a * 14) * Math.exp(-Math.abs(a) * 0.5); }
+      const turn = o.turn.x * (1.02 + sx.x * 0.22 + (calm ? 0 : Math.sin(now / 5200) * 0.03));
       for (const m of [o.m, o.q]) {
-        m.position.x = d + part + s * 0.15; m.position.z = s * 2.5;
-        m.rotation.y = -s * (1.02 + sx * 0.3 + (still.matches ? 0 : Math.sin(now / 2600) * 0.07));
+        m.position.x = d + part + o.turn.x * 0.15; m.position.z = o.out.x * 2.5;
+        m.rotation.y = -turn;
         m.visible = Math.abs(d) < 11;
       }
     }
-    cam.position.x = sx * 0.35; cam.position.y = 1.75 - sy * 0.18;
+    cam.position.x = sx.x * 0.28; cam.position.y = 1.75 - sy.x * 0.14;
     cam.lookAt(0, 1.12, 0);
     R.render(scene, cam);
     stage.classList.add('on');
-    if (seen && !still.matches && !document.hidden) raf = requestAnimationFrame(frame);
+    // setFocus() above may have asked for the next frame already; a second loop would double the speed.
+    if (!calm && !document.hidden) kick();
   }
   function kick() { if (!raf && seen) raf = requestAnimationFrame(frame); }
 
-  let drag = null;
   // Hovering or focusing the shelf holds the current book.
   const hero = stage.parentElement;
   for (const [n, v] of [['pointerenter', true], ['pointerleave', false], ['focusin', true], ['focusout', false]]) hero.addEventListener(n, (e) => { if (e.pointerType !== 'touch') { over = v; idle = 0; } });
   const ray = new THREE.Raycaster(), v = new THREE.Vector2();
-  stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, want, moved: 0 }; stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); });
+  stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, want: row.x, moved: 0, at: e.timeStamp, last: e.clientX, v: 0 }; stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); });
   stage.addEventListener('pointermove', (e) => {
     const r = stage.getBoundingClientRect();
     px = ((e.clientX - r.left) / r.width) * 2 - 1; py = ((e.clientY - r.top) / r.height) * 2 - 1;
-    if (drag) { const dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); if (drag.moved > 6) want = drag.want - dx * (narrow ? 0.012 : 0.0065); }
+    if (drag) {
+      // The spines stay under the finger.
+      const unit = (2 * (cam.position.z - D / 2) * Math.tan((cam.fov * Math.PI) / 360)) / r.height;
+      const dx = e.clientX - drag.x, t = Math.max(1, e.timeStamp - drag.at);
+      drag.v += ((-(e.clientX - drag.last) * unit * 1000) / t - drag.v) * 0.35; drag.at = e.timeStamp; drag.last = e.clientX;
+      drag.moved = Math.max(drag.moved, Math.abs(dx));
+      if (drag.moved > 6) want = drag.want - dx * unit;
+    }
     kick();
   });
   const end = (e) => {
     if (!drag) return;
     const d = drag; drag = null; stage.classList.remove('drag');
-    if (e.type === 'pointercancel') return setFocus(focus);
+    if (e.type === 'pointercancel') return choose(focus);
     if (d.moved > 6) {
+      if (e.timeStamp - d.at < 80) want += Math.max(-4, Math.min(4, d.v * 0.3));
       let best = 0, bd = 1e9;
       for (const o of vols) { const q = Math.abs(wrap(o.x - want)); if (q < bd) { bd = q; best = o.i; } }
-      return setFocus(best);
+      return choose(best);
     }
     const r = stage.getBoundingClientRect();
     v.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(v, cam);
     const hit = ray.intersectObjects(group.children)[0];
     if (!hit) return;
-    if (hit.object.userData.i === focus) location.href = books[focus].u; else setFocus(hit.object.userData.i);
+    if (hit.object.userData.i === focus) location.href = books[focus].u; else choose(hit.object.userData.i);
   };
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
   new ResizeObserver(size).observe(stage);
   new IntersectionObserver((x) => { seen = x[0].isIntersecting; last = performance.now(); kick(); }).observe(stage);
   document.addEventListener('visibilitychange', kick);
-  size(); setFocus(start); row = want;
-  return { next: () => setFocus(focus + 1), prev: () => setFocus(focus - 1) };
+  size(); setFocus(start, true); row.x = want - 1.8;
+  return { next: () => choose(focus + 1), prev: () => choose(focus - 1) };
 };

@@ -109,11 +109,18 @@
     }));
     $('stage').replaceChildren(shelf);
   }
+  let caption;
   addEventListener('load', () => coverFonts.then(() => {
     const s = el('script', { src: 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js', integrity: 'sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O', crossOrigin: 'anonymous' });
     s.onerror = flatShelf;
     s.onload = () => {
-      const shelf = startShelf(row, start, (b) => { $('now-t').textContent = b.t; $('now-a').textContent = b.a; $('now-link').href = b.u; });
+      const shelf = startShelf(row, start, (b) => {
+        // The caption fades out, changes, and fades back in.
+        $('now-link').href = b.u;
+        $('now-link').classList.add('swap');
+        clearTimeout(caption);
+        caption = setTimeout(() => { $('now-t').textContent = b.t; $('now-a').textContent = b.a; $('now-link').classList.remove('swap'); }, 450);
+      });
       if (!shelf) return flatShelf();
       $('now').hidden = false;
       $('next').addEventListener('click', shelf.next);
