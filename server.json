@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.danpalmieri/books-for-agents",
+  "title": "Books for Agents",
+  "description": "Search book summaries in English, Portuguese and Spanish: key ideas, frameworks, quotes, mind maps.",
+  "version": "1.0.0",
+  "websiteUrl": "https://booksforagents.com",
+  "repository": {
+    "url": "https://github.com/danpalmieri/books-for-agents",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://booksforagents.com/mcp"
+    }
+  ]
+}
