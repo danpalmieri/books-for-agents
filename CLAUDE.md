@@ -44,6 +44,7 @@ English is the original and lives in `books`. Portuguese (`pt`) and Spanish (`es
 - `src/store/book-store.ts`: `BookStore` interface with read and write methods.
 - `src/store/d1-store.ts`: `D1BookStore` — D1 implementation with FTS5 search, Vectorize hybrid search, and write methods (`insertBook`, `insertBacklogEntry`, `updateBacklogStatus`).
 - `src/i18n/`: `lang.ts` (languages, URL prefixes, Markdown labels), `ui.ts` (all interface copy, typed so that no language can miss a string) and `topics.ts` (translated topics).
+- `src/tools/claims.ts`: Reservations for both backlogs (`backlog_claims` table). `generate_book` and `translate_book` reserve what they hand out for an hour, per book and per language, so two agents never get the same item. Submitting does not require a claim.
 - `src/tools/translations.ts`: Translation backlog, `translate_book`, `submit_translation` and the rules given to agents.
 - `src/tools/`: Each tool is a pure function receiving `BookStore` and returning results.
 - `src/pages/`: Server-rendered site pages. `home.ts` renders `/`; `layout.ts` holds the shared head, nav, footer and page shell; `hubs.ts` renders `/books`, `/categories/*`, `/authors/*` and `/topics/*`; `book-detail.ts` renders `/books/:slug` and treats submitted Markdown as untrusted (raw HTML is escaped, links limited to http(s) and site paths); `topics.ts` is the curated topic content (add a topic there and it gets a page, links and a sitemap entry).
@@ -75,8 +76,8 @@ write tool runs before touching D1:
   "test" (Test Driven Development, The Mom Test) must pass. Changes to the token
   lists should be checked against the whole catalog for false positives.
 
-`submit_book` is additionally rate limited per IP to 3/min, and `submit_translation`
-and `suggest_book` to 10/min, via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
+`submit_book` is additionally rate limited per IP to 3/min, and `submit_translation`,
+`suggest_book`, `generate_book` and `translate_book` to 10/min, via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
 
 ## Environment Variables
 

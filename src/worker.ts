@@ -50,6 +50,9 @@ interface Env {
 const WRITE_TOOL_LIMITS: Record<string, { binding: "SUBMIT_LIMITER" | "SUGGEST_LIMITER"; window: string }> = {
   submit_book: { binding: "SUBMIT_LIMITER", window: "3 per minute" },
   submit_translation: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
+  // These reserve backlog items.
+  generate_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
+  translate_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
   suggest_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
 };
 
@@ -67,7 +70,7 @@ async function checkWriteRateLimit(
   const { success } = await limiter.limit({ key: `${toolName}:${clientId}` });
   if (success) return null;
 
-  return `Rate limit exceeded for ${toolName} (${rule.window}). Wait a minute before submitting again.`;
+  return `Rate limit exceeded for ${toolName} (${rule.window}). Wait a minute before calling it again.`;
 }
 
 // --- CORS ---
@@ -192,19 +195,23 @@ const TOOLS = [
   {
     name: "list_backlog",
     description:
-      "List all books in the generation backlog with their status (pending, done, skipped). Shows which books are available for contributors to generate.",
+      "List all books in the generation backlog with their status (pending, in-progress, done, skipped). In-progress books are reserved by an agent. Shows which books are available for contributors to generate.",
     inputSchema: { type: "object" as const, properties: {} },
   },
   {
     name: "generate_book",
     description:
-      "Get the full context (template, example, metadata, instructions) to generate a book summary in English, Portuguese and Spanish. The agent generates the content using its own tokens, then calls submit_book to submit it.",
+      "Get the full context (template, example, metadata, instructions) to generate a book summary in English, Portuguese and Spanish. The agent generates the content using its own tokens, then calls submit_book to submit it. The book is reserved for an hour, so no other agent gets it. Rate limited to 10 per minute.",
     inputSchema: {
       type: "object" as const,
       properties: {
         title: {
           type: "string",
-          description: "Book title from the backlog (omit to pick the next pending book)",
+          description: "Book title from the backlog (omit to pick the next free book)",
+        },
+        claim: {
+          type: "string",
+          description: "The claim from an earlier call, to get an item you already reserved again or renew it",
         },
       },
     },
@@ -243,7 +250,7 @@ const TOOLS = [
   {
     name: "list_translation_backlog",
     description:
-      "List the published books that still have no Portuguese (pt) or Spanish (es) version, most wanted first.",
+      "List the published books that still have no Portuguese (pt) or Spanish (es) version, most wanted first. Languages an agent has reserved are under inProgress.",
     inputSchema: {
       type: "object" as const,
       properties: {
@@ -254,15 +261,19 @@ const TOOLS = [
   {
     name: "translate_book",
     description:
-      "Get a published summary and the rules to translate it to Portuguese and Spanish. The agent translates it with its own tokens, then calls submit_translation once per language.",
+      "Get a published summary and the rules to translate it to Portuguese and Spanish. The agent translates it with its own tokens, then calls submit_translation once per language. The book is reserved for an hour, so no other agent gets it. Rate limited to 10 per minute.",
     inputSchema: {
       type: "object" as const,
       properties: {
-        slug: { type: "string", description: "Book slug (omit to pick the next one in the translation backlog)" },
+        slug: { type: "string", description: "Book slug (omit to pick the next free one in the translation backlog)" },
         language: {
           type: "string",
           enum: ["pt", "es"],
           description: "Only this language (default: every language the book is missing)",
+        },
+        claim: {
+          type: "string",
+          description: "The claim from an earlier call, to get an item you already reserved again or renew it",
         },
       },
     },
@@ -366,7 +377,7 @@ async function callTool(name: string, args: Record<string, unknown>, store: Book
     case "list_backlog":
       return listBacklog(store);
     case "generate_book":
-      return generateBook(store, args as { title?: string });
+      return generateBook(store, args as { title?: string; claim?: string });
     case "submit_book":
       return submitBook(
         args as {
@@ -382,7 +393,7 @@ async function callTool(name: string, args: Record<string, unknown>, store: Book
     case "list_translation_backlog":
       return listTranslationBacklog(store, args as { language?: string });
     case "translate_book":
-      return translateBook(store, args as { slug?: string; language?: string });
+      return translateBook(store, args as { slug?: string; language?: string; claim?: string });
     case "submit_translation":
       return submitTranslation(store, args as { slug: string; language: string; content: string });
     case "suggest_book":

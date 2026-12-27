@@ -59,6 +59,11 @@ export interface BookStore {
   /** Publish a book and its translations together: all are stored or none. */
   insertBook(book: Book, translations: Translation[]): Promise<void>;
   insertBacklogEntry(entry: BacklogEntry): Promise<void>;
+  /** Reserve items that are free, expired or already held by `claim`. Returns the ones obtained. */
+  claimBacklogItems(items: string[], claim: string, now: number, expiresAt: number): Promise<string[]>;
+  /** Reservations that have not expired at `now`. */
+  getBacklogClaims(now: number): Promise<{ item: string; expiresAt: number }[]>;
+  releaseBacklogItem(item: string): Promise<void>;
   updateBacklogStatus(title: string, status: string, contributor: string): Promise<boolean>;
   getRecentBooksMeta(limit: number): Promise<{ slug: string; title: string; author: string; category: string }[]>;
 }

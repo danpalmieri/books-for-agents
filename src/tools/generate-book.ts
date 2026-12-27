@@ -1,26 +1,35 @@
 import type { BookStore } from "../store/book-store.js";
 import { TRANSLATION_LANGS } from "../i18n/lang.js";
+import { activeClaims, claimItems } from "./claims.js";
+import type { Claim } from "./claims.js";
 import { translationRules } from "./translations.js";
+
+export const bookItem = (title: string) => `book:${title}`;
 
 // --- List Backlog ---
 
 export async function listBacklog(
   store: BookStore
 ): Promise<object> {
-  const backlog = await store.getBacklog();
+  const [backlog, claims] = await Promise.all([store.getBacklog(), activeClaims(store)]);
 
-  const books = backlog.map((b) => ({
-    title: b.title,
-    author: b.author,
-    category: b.category,
-    status: b.status,
-  }));
+  const books = backlog.map((b) => {
+    const reservedUntil = b.status === "pending" ? claims.get(bookItem(b.title)) : undefined;
+    return {
+      title: b.title,
+      author: b.author,
+      category: b.category,
+      status: reservedUntil ? "in-progress" : b.status,
+      ...(reservedUntil && { reservedUntil }),
+    };
+  });
 
   const pending = books.filter((b) => b.status === "pending");
 
   return {
     total: backlog.length,
     pending: pending.length,
+    inProgress: books.filter((b) => b.status === "in-progress").length,
     books,
   };
 }
@@ -40,6 +49,23 @@ export interface BacklogEntry {
 
 export interface GenerateBookInput {
   title?: string;
+  claim?: string;
+}
+
+/**
+ * Subtitles are dropped so the slug stays short and readable: "Building a
+ * Second Brain: A Proven Method to ..." would otherwise produce a 104-character
+ * slug, past the 64-byte Vectorize id limit.
+ */
+function slugFor(title: string): string {
+  return title
+    .split(/[:–—]/)[0]
+    .toLowerCase()
+    .replace(/['']/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/g, "");
 }
 
 export async function generateBook(
@@ -53,51 +79,54 @@ export async function generateBook(
     store.getExample(),
   ]);
 
-  // Find the book to generate
+  const pending = backlog.filter((b) => b.status === "pending");
   let entry: BacklogEntry | undefined;
+  let reservation: Claim | undefined;
 
   if (input.title) {
     const titleLower = input.title.toLowerCase();
-    entry = backlog.find(
-      (b) =>
-        b.status === "pending" &&
-        b.title.toLowerCase().includes(titleLower)
-    );
+    entry = pending.find((b) => b.title.toLowerCase().includes(titleLower));
     if (!entry) {
-      const pending = backlog
-        .filter((b) => b.status === "pending")
-        .map((b) => b.title);
       return {
         error: `No available book matching "${input.title}" found in backlog.`,
-        pendingBooks: pending,
+        pendingBooks: pending.map((b) => b.title),
+      };
+    }
+    if (existingSlugs.includes(slugFor(entry.title))) {
+      return {
+        error: `Book "${entry.title}" already exists with slug "${slugFor(entry.title)}".`,
+        suggestion: "Pick a different book from the backlog.",
+      };
+    }
+    reservation = await claimItems(store, [bookItem(entry.title)], input.claim);
+    if (reservation.items.length === 0) {
+      return {
+        error: `Another agent is already working on "${entry.title}".`,
+        suggestion: "Call generate_book without a title to get the next free one. If you took this book yourself, pass the claim you received.",
       };
     }
   } else {
-    entry = backlog.find((b) => b.status === "pending");
-    if (!entry) {
-      return { error: "No pending books in the backlog. All have been completed!" };
+    const claims = await activeClaims(store);
+    const free = pending.filter(
+      (b) => !claims.has(bookItem(b.title)) && !existingSlugs.includes(slugFor(b.title))
+    );
+    // Another agent can take a book between the read above and the claim.
+    for (const candidate of free) {
+      const attempt = await claimItems(store, [bookItem(candidate.title)]);
+      if (attempt.items.length > 0) {
+        entry = candidate;
+        reservation = attempt;
+        break;
+      }
+    }
+    if (!entry || !reservation) {
+      return pending.some((b) => claims.has(bookItem(b.title)))
+        ? { message: "Every pending book is being written by another agent. Reservations expire after an hour." }
+        : { error: "No pending books in the backlog. All have been completed!" };
     }
   }
 
-  // Check if book already exists in D1. Subtitles are dropped so the slug stays
-  // short and readable — "Building a Second Brain: A Proven Method to ..." would
-  // otherwise produce a 104-character slug, past the 64-byte Vectorize id limit.
-  const slug = entry.title
-    .split(/[:–—]/)[0]
-    .toLowerCase()
-    .replace(/['']/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64)
-    .replace(/-+$/g, "");
-
-  const existingBook = await store.getBySlug(slug);
-  if (existingBook) {
-    return {
-      error: `Book "${entry.title}" already exists with slug "${slug}".`,
-      suggestion: "Pick a different book from the backlog.",
-    };
-  }
+  const slug = slugFor(entry.title);
 
   return {
     book: {
@@ -109,7 +138,10 @@ export async function generateBook(
       isbn: entry.isbn,
       slug,
     },
+    claim: reservation.claim,
+    reservedUntil: reservation.reservedUntil,
     instructions: [
+      `This book is reserved for you until ${reservation.reservedUntil}. If you need longer, call generate_book again with its title and your claim.`,
       "Generate a complete book summary in Markdown following the template and example below,",
       "then translate it to Portuguese and Spanish. A book is only published with all three.",
       "",
