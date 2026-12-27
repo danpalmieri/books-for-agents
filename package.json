@@ -7,7 +7,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev:worker": "npm run db:migrate:local && wrangler dev",
-    "db:migrate": "wrangler d1 migrations apply books-for-agents-db",
+    "db:migrate": "wrangler d1 migrations apply books-for-agents-db --remote",
     "db:migrate:local": "wrangler d1 migrations apply books-for-agents-db --local",
     "db:reindex": "curl -s -X POST https://booksforagents.com/_admin/reindex -H \"Authorization: Bearer $ADMIN_TOKEN\""
   },
