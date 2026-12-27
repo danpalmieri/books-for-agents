@@ -659,6 +659,36 @@ export class D1BookStore implements BookStore {
     return result.success;
   }
 
+  async claimBacklogItems(items: string[], claim: string, now: number, expiresAt: number): Promise<string[]> {
+    if (items.length === 0) return [];
+    // One statement per item, so the database decides which of two agents gets it.
+    const results = await this.db.batch(
+      items.map((item) =>
+        this.db
+          .prepare(
+            `INSERT INTO backlog_claims (item, claim, expires_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(item) DO UPDATE SET claim = excluded.claim, expires_at = excluded.expires_at
+             WHERE backlog_claims.expires_at <= ?4 OR backlog_claims.claim = excluded.claim
+             RETURNING item`
+          )
+          .bind(item, claim, expiresAt, now)
+      )
+    );
+    return (results as { results: { item: string }[] }[]).flatMap((r) => r.results.map((row) => row.item));
+  }
+
+  async getBacklogClaims(now: number): Promise<{ item: string; expiresAt: number }[]> {
+    const { results } = await this.db
+      .prepare("SELECT item, expires_at AS expiresAt FROM backlog_claims WHERE expires_at > ?")
+      .bind(now)
+      .all<{ item: string; expiresAt: number }>();
+    return results;
+  }
+
+  async releaseBacklogItem(item: string): Promise<void> {
+    await this.db.prepare("DELETE FROM backlog_claims WHERE item = ?").bind(item).all();
+  }
+
   async getRecentBooksMeta(limit: number): Promise<{ slug: string; title: string; author: string; category: string }[]> {
     const { results } = await this.db
       .prepare("SELECT slug, title, author, category FROM books ORDER BY rowid DESC LIMIT ?")

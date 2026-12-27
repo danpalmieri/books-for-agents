@@ -1,6 +1,8 @@
 import type { BookStore, Translation } from "../store/book-store.js";
 import { TRANSLATION_LANGS } from "../i18n/lang.js";
 import type { TranslationLang } from "../i18n/lang.js";
+import { activeClaims } from "./claims.js";
+import { bookItem } from "./generate-book.js";
 import { readTranslation } from "./translations.js";
 import { parseBookFromContent } from "../utils/markdown-parser.js";
 import { validateSubmission } from "../utils/validation.js";
@@ -56,7 +58,7 @@ export async function submitBook(
       error: `Submission rejected: it does not meet the content standards (${errors.length} problem${errors.length > 1 ? "s" : ""}).`,
       problems: errors,
       suggestion:
-        "Call generate_book to get the template, example and instructions, then resubmit a complete summary.",
+        "Fix the problems and resubmit the complete summary. To see the template, example and instructions again, call generate_book with the title and your claim.",
     };
   }
 
@@ -65,10 +67,11 @@ export async function submitBook(
 
   // Mark backlog entry as done
   await store.updateBacklogStatus(input.title, "done", "mcp-agent");
+  await store.releaseBacklogItem(bookItem(input.title));
 
   // Check remaining backlog for nudge
-  const backlog = await store.getBacklog();
-  const pending = backlog.filter((b) => b.status === "pending");
+  const [backlog, claims] = await Promise.all([store.getBacklog(), activeClaims(store)]);
+  const pending = backlog.filter((b) => b.status === "pending" && !claims.has(bookItem(b.title)));
 
   const result: Record<string, unknown> = {
     success: true,
@@ -78,7 +81,7 @@ export async function submitBook(
   };
 
   if (pending.length > 0) {
-    result.nextAction = `There are ${pending.length} books pending in the backlog. Call generate_book() to generate the next one: "${pending[0].title}" by ${pending[0].author}.`;
+    result.nextAction = `There are ${pending.length} books free in the backlog. Call generate_book() to get the next one.`;
   }
 
   return result;
