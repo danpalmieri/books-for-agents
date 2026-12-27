@@ -48,6 +48,21 @@ interface UI {
     close: string;
   };
 
+  mindMap: {
+    name: string;
+    /** Button on the book page. */
+    open: string;
+    /** Search titles, best first. The first that fits is used. */
+    titles: (title: string) => string[];
+    description: (title: string, author: string, branches: string) => string;
+    readSummary: string;
+    openAll: string;
+    closeAll: string;
+    fit: string;
+    zoomIn: string;
+    zoomOut: string;
+  };
+
   home: {
     title: string;
     description: string;
@@ -188,6 +203,20 @@ const en: UI = {
     viewMarkdown: "View Markdown",
     copy: "Copy",
     close: "Close",
+  },
+
+  mindMap: {
+    name: "Mind map",
+    open: "See the mind map",
+    titles: (t) => [`${t} mind map: key ideas and frameworks`, `${t} mind map`],
+    description: (title, author, branches) =>
+      `Mind map of ${title} by ${author}: ${branches}.`,
+    readSummary: "Read the summary",
+    openAll: "Open all",
+    closeAll: "Close all",
+    fit: "Fit",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
   },
 
   home: {
@@ -361,6 +390,20 @@ const pt: UI = {
     close: "Fechar",
   },
 
+  mindMap: {
+    name: "Mapa mental",
+    open: "Ver o mapa mental",
+    titles: (t) => [`Mapa mental de ${t}: ideias e frameworks`, `Mapa mental de ${t}`],
+    description: (title, author, branches) =>
+      `Mapa mental de ${title}, de ${author}: ${branches}.`,
+    readSummary: "Ler o resumo",
+    openAll: "Abrir tudo",
+    closeAll: "Fechar tudo",
+    fit: "Enquadrar",
+    zoomIn: "Aumentar",
+    zoomOut: "Diminuir",
+  },
+
   home: {
     title: "Books for Agents: resumos de livros para agentes de IA",
     description:
@@ -530,6 +573,20 @@ const es: UI = {
     viewMarkdown: "Ver en Markdown",
     copy: "Copiar",
     close: "Cerrar",
+  },
+
+  mindMap: {
+    name: "Mapa mental",
+    open: "Ver el mapa mental",
+    titles: (t) => [`Mapa mental de ${t}: ideas y modelos`, `Mapa mental de ${t}`],
+    description: (title, author, branches) =>
+      `Mapa mental de ${title}, de ${author}: ${branches}.`,
+    readSummary: "Leer el resumen",
+    openAll: "Abrir todo",
+    closeAll: "Cerrar todo",
+    fit: "Encuadrar",
+    zoomIn: "Acercar",
+    zoomOut: "Alejar",
   },
 
   home: {

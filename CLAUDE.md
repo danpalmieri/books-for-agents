@@ -22,7 +22,7 @@ npm run db:reindex     # Reindex Vectorize embeddings
 
 - **HTTP Worker** (`src/worker.ts`): Cloudflare Worker implementing JSON-RPC 2.0 manually (no MCP SDK). Reads/writes data from Cloudflare D1 database. Deployed to `booksforagents.com/mcp`.
 
-The server exposes 12 MCP tools and 2 resource types. Write operations (`submit_book`, `submit_translation`, `suggest_book`) go directly to D1.
+The server exposes 15 MCP tools and 2 resource types. Write operations (`submit_book`, `submit_translation`, `submit_mind_map`, `suggest_book`) go directly to D1.
 
 ### Data Flow
 
@@ -37,6 +37,10 @@ English is the original and lives in `books`. Portuguese (`pt`) and Spanish (`es
 - The translation backlog is derived: any published book with no row for a language is in it. `PRIORITY` in `src/tools/translations.ts` sets which come first.
 - The search index is English. A query in another language is translated by Workers AI before searching.
 
+### Mind Maps
+
+A book can have a mind map per language, in `mind_maps`, shown at `/books/:slug/mind-map`. It is stored as a nested Markdown list (`- Label: optional note`), and the book is the centre. The English map is checked against the summary; the others must have the same shape as the English one. The page is that list in HTML, and `public/mind-map.js` lays the same elements out as a map.
+
 ### Key Modules
 
 - `src/utils/markdown-parser.ts`: Custom frontmatter parser and section extractor. `parseBookFromContent(raw, slug)` parses raw markdown into a `Book` object. Supports bilingual headings (EN/PT).
@@ -45,9 +49,10 @@ English is the original and lives in `books`. Portuguese (`pt`) and Spanish (`es
 - `src/store/d1-store.ts`: `D1BookStore` — D1 implementation with FTS5 search, Vectorize hybrid search, and write methods (`insertBook`, `insertBacklogEntry`, `updateBacklogStatus`).
 - `src/i18n/`: `lang.ts` (languages, URL prefixes, Markdown labels), `ui.ts` (all interface copy, typed so that no language can miss a string) and `topics.ts` (translated topics).
 - `src/tools/translations.ts`: Translation backlog, `translate_book`, `submit_translation` and the rules given to agents.
+- `src/utils/mind-map.ts`: Parser, limits and validation of mind maps. `src/tools/mind-maps.ts` holds the three tools and the rules given to agents.
 - `src/tools/`: Each tool is a pure function receiving `BookStore` and returning results.
 - `src/pages/`: Server-rendered site pages. `home.ts` renders `/`; `layout.ts` holds the shared head, nav, footer and page shell; `hubs.ts` renders `/books`, `/categories/*`, `/authors/*` and `/topics/*`; `book-detail.ts` renders `/books/:slug` and treats submitted Markdown as untrusted (raw HTML is escaped, links limited to http(s) and site paths); `topics.ts` is the curated topic content (add a topic there and it gets a page, links and a sitemap entry).
-- `public/`: Static assets. `site.css` is the only stylesheet. `cover.js` draws each book's cover from its slug, title and category; `hero.js` is the three.js shelf on the home page; `home.js` and `book.js` add interaction. Every page must work without these scripts.
+- `public/`: Static assets. `site.css` is the only stylesheet. `cover.js` draws each book's cover from its slug, title and category; `hero.js` is the three.js shelf on the home page; `home.js` and `book.js` add interaction; `mind-map.js` draws the mind map page. Every page must work without these scripts.
 - `src/utils/seo.ts`: Titles, descriptions, canonical origin (`SITE_URL`), author splitting and related-book selection.
 - `src/types.ts`: Core `Book` and `BookMetadata` interfaces.
 
@@ -75,8 +80,8 @@ write tool runs before touching D1:
   "test" (Test Driven Development, The Mom Test) must pass. Changes to the token
   lists should be checked against the whole catalog for false positives.
 
-`submit_book` is additionally rate limited per IP to 3/min, and `submit_translation`
-and `suggest_book` to 10/min, via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
+`submit_book` is additionally rate limited per IP to 3/min, and `submit_translation`,
+`submit_mind_map` and `suggest_book` to 10/min, via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
 
 ## Environment Variables
 

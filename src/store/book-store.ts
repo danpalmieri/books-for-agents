@@ -49,6 +49,11 @@ export interface BookStore {
   /** Which translations exist, with their dates. */
   getTranslationIndex(): Promise<{ slug: string; lang: TranslationLang; updatedAt: string }[]>;
   insertTranslation(translation: Translation): Promise<void>;
+  /** The mind map as a nested list, in the format of utils/mind-map.ts. */
+  getMindMap(slug: string, lang: Lang): Promise<string | undefined>;
+  /** Which mind maps exist, with their dates. */
+  getMindMapIndex(): Promise<{ slug: string; lang: Lang; updatedAt: string }[]>;
+  insertMindMap(slug: string, lang: Lang, content: string): Promise<void>;
   /** Translate a search query to English, the language of the search index. */
   toEnglish(query: string, from: TranslationLang): Promise<string>;
   getAllTitles(): Promise<{ slug: string; title: string }[]>;

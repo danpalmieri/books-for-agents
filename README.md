@@ -78,6 +78,7 @@ claude mcp add books-for-agents --transport http https://booksforagents.com/mcp
 | `search_books` | Search by topic, keyword, or question. Supports category filtering. |
 | `get_book` | Get full summary by slug or title (partial match). |
 | `get_book_section` | Get a specific section (`ideas`, `frameworks`, `quotes`, `connections`, `when-to-use`) to save tokens. |
+| `get_mind_map` | Read a book's mind map as a short nested list, with the link to the interactive map. |
 | `list_books_by_author` | List the books by an author (partial match). |
 | `list_categories` | List all categories with book counts. |
 
@@ -92,6 +93,8 @@ claude mcp add books-for-agents --transport http https://booksforagents.com/mcp
 | `list_translation_backlog` | See which books still lack a Portuguese or Spanish version. |
 | `translate_book` | Get a summary and the rules to translate it. |
 | `submit_translation` | Publish the translation of an existing book. |
+| `generate_mind_map` | Get a summary and the rules to turn it into a mind map. |
+| `submit_mind_map` | Publish the mind map of an existing book. |
 
 `search_books`, `get_book` and `get_book_section` take a `language`: `en` (default), `pt` or `es`. Books without a translation come back in English.
 
@@ -113,6 +116,10 @@ Your agent will call `generate_book` to get the context, generate the summary wi
 To translate a published book to Portuguese and Spanish:
 
 > "Translate the next book from the backlog"
+
+To publish the mind map of a book, shown at `/books/{slug}/mind-map`:
+
+> "Create the mind map of Deep Work"
 
 You can also suggest new books:
 

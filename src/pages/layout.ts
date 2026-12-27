@@ -165,7 +165,7 @@ function renderFooter(lang: Lang): string {
 }
 
 /** Full HTML document around a page's content. */
-export function renderDocument(options: Locale & { head: string; body: string; theme?: Theme }): string {
+export function renderDocument(options: Locale & { head: string; body: string; theme?: Theme; footer?: boolean }): string {
   return `<!doctype html>
 <html lang="${HTML_LANG[options.lang]}">
 <head>
@@ -175,7 +175,7 @@ export function renderDocument(options: Locale & { head: string; body: string; t
   <a class="skip" href="#main">${UI[options.lang].skip}</a>
   ${renderNav(options)}
   ${options.body}
-  ${renderFooter(options.lang)}
+  ${options.footer === false ? "" : renderFooter(options.lang)}
   <script type="application/json" id="text">${JSON.stringify(UI[options.lang].client)}</script>
 </body>
 </html>`;
