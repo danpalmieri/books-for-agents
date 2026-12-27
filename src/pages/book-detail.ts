@@ -1,6 +1,9 @@
 import { Marked } from "marked";
 import type { Book } from "../types.js";
 import type { BookListing } from "../store/book-store.js";
+import { SUMMARY_LABELS, localePath } from "../i18n/lang.js";
+import type { Lang } from "../i18n/lang.js";
+import { UI } from "../i18n/ui.js";
 import {
   SITE_URL,
   authorsWithPages,
@@ -13,6 +16,7 @@ import {
   splitAuthors,
 } from "../utils/seo.js";
 import {
+  bookLink,
   breadcrumbJsonLd,
   coverSlot,
   renderBreadcrumb,
@@ -20,7 +24,7 @@ import {
   renderHead,
   shortTitle,
 } from "./layout.js";
-import { CATEGORIES, isCategory } from "./hubs.js";
+import { isCategory, renderCards } from "./hubs.js";
 
 // Anyone can submit a summary, so raw HTML is shown as text and links keep to
 // web addresses and pages of this site.
@@ -35,24 +39,25 @@ const markdown = new Marked({
   },
 });
 
-function renderMarkdown(md: string, books: Map<string, BookListing>): string {
+function renderMarkdown(md: string, books: Map<string, BookListing>, lang: Lang): string {
+  const practical = SUMMARY_LABELS[lang].practical;
   const linked = md.replace(/\[\[([a-z0-9-]+)\]\]/g, (_, slug: string) => {
     const book = books.get(slug);
-    return book ? `[${shortTitle(book.title).replace(/[[\]\\]/g, "\\$&")}](/books/${slug})` : slug;
+    return book ? `[${shortTitle(book.title).replace(/[[\]\\]/g, "\\$&")}](${localePath(book.lang, `/books/${slug}`)})` : slug;
   });
   return (
     (markdown.parse(linked, { async: false }) as string)
-      .replace(/<p>(?=<strong>practical application)/gi, '<p class="pa">')
+      .replace(new RegExp(`<p>(?=<strong>${practical})`, "gi"), '<p class="pa">')
       .replace(/<table>/g, '<div class="tb"><table>')
       .replace(/<\/table>/g, "</table></div>")
       // "Connections" entries start with a link to a book: set them beside its cover.
       .replace(
-        /<li>(?:<strong>)?<a href="\/books\/([a-z0-9-]+)">([^<]*)<\/a>(?:<\/strong>)?(?:\s*[:—–-]\s*)?([\s\S]*?)<\/li>/g,
+        /<li>(?:<strong>)?<a href="(?:\/(?:pt|es))?\/books\/([a-z0-9-]+)">([^<]*)<\/a>(?:<\/strong>)?(?:\s*[:—–-]\s*)?([\s\S]*?)<\/li>/g,
         (li, slug: string, title: string, text: string) => {
           const book = books.get(slug);
-          return book
-            ? `<li class="rel">${coverSlot(book)}<div><a class="rel-t" href="/books/${slug}">${title}</a> ${text}</div></li>`
-            : li;
+          if (!book) return li;
+          const { attrs, note } = bookLink(book, lang);
+          return `<li class="rel">${coverSlot(book)}<div><a class="rel-t" ${attrs}>${title}${note}</a> ${text}</div></li>`;
         }
       )
   );
@@ -71,8 +76,18 @@ function addChapterIds(html: string): { html: string; chapters: { id: string; na
   return { html: withIds, chapters };
 }
 
-/** `listings` is the whole catalog, used to name and pick links to other books. */
-export function renderBookPage(book: Book, listings: BookListing[]): string {
+/**
+ * `listings` is the whole catalog in `lang`, used to name and pick links to
+ * other books. `langs` are the languages this book is published in.
+ */
+export function renderBookPage(
+  book: Book,
+  listings: BookListing[],
+  lang: Lang,
+  langs: Lang[],
+  originalTitle: string
+): string {
+  const t = UI[lang].book;
   const m = book.metadata;
   const path = `/books/${m.slug}`;
   const bySlug = new Map(listings.map((b) => [b.slug, b]));
@@ -81,31 +96,31 @@ export function renderBookPage(book: Book, listings: BookListing[]): string {
   let content = book.content.replace(/^# .+\n*/, "");
   if (book.oneLiner) {
     content = content
-      .replace(/^> \*\*[^*\n]*summary[^*\n]*\*\*.*\n+/i, "")
-      .replace(/^## One-Sentence Summary\n+[^\n#]+\n+/im, "");
+      .replace(/^> \*\*[^*\n]*(?:summary|resumo|resumen)[^*\n]*\*\*.*\n+/i, "")
+      .replace(/^## (?:One-Sentence Summary|Resumo em uma frase|Resumen en una frase)\n+[^\n#]+\n+/im, "");
   }
-  const { html: contentHtml, chapters } = addChapterIds(renderMarkdown(content, bySlug));
+  const { html: contentHtml, chapters } = addChapterIds(renderMarkdown(content, bySlug, lang));
 
   const short = shortTitle(m.title);
   const subtitle = m.title.slice(short.length + 2);
 
-  const authorPages = new Set(authorsWithPages(listings).map((a) => a.slug));
+  const authorPages = new Set(authorsWithPages(listings, lang).map((a) => a.slug));
   const authorHtml = splitAuthors(m.author)
     .map((name) => {
       const slug = slugify(name);
       return authorPages.has(slug)
-        ? `<a href="/authors/${slug}">${escapeHtml(name)}</a>`
+        ? `<a href="${localePath(lang, `/authors/${slug}`)}">${escapeHtml(name)}</a>`
         : escapeHtml(name);
     })
     .join(", ");
 
   const category = isCategory(m.category)
-    ? { key: m.category, name: CATEGORIES[m.category].name, path: `/categories/${m.category}` }
+    ? { key: m.category, name: UI[lang].categories[m.category].name, path: `/categories/${m.category}` }
     : null;
 
   const crumbs = [
     { name: "Books for Agents", path: "/" },
-    { name: "Books", path: "/books" },
+    { name: UI[lang].books, path: "/books" },
     ...(category ? [{ name: category.name, path: category.path }] : []),
     { name: short },
   ];
@@ -115,15 +130,8 @@ export function renderBookPage(book: Book, listings: BookListing[]): string {
     related.length > 0
       ? `<section class="related">
       <div class="in">
-        <h2>Related book summaries</h2>
-        <div class="cards">
-          ${related
-            .map(
-              (b) =>
-                `<a class="card" href="/books/${b.slug}">${coverSlot(b)}<strong>${escapeHtml(b.title)}</strong><span>${escapeHtml(b.author)}</span></a>`
-            )
-            .join("\n          ")}
-        </div>
+        <h2>${t.related}</h2>
+        ${renderCards(related, lang)}
       </div>
     </section>`
       : "";
@@ -136,29 +144,35 @@ export function renderBookPage(book: Book, listings: BookListing[]): string {
     datePublished: m.year ? String(m.year) : undefined,
     isbn: m.isbn || undefined,
     genre: m.category,
-    url: `${SITE_URL}${path}`,
+    inLanguage: lang,
+    url: `${SITE_URL}${localePath(lang, path)}`,
     description: book.oneLiner || undefined,
   });
 
   return renderDocument({
+    lang,
+    path,
+    langs,
     theme: category?.key,
     head: `${renderHead({
-      title: bookPageTitle(m.title, m.author),
-      description: bookDescription(m.title, m.author, book.oneLiner),
+      title: bookPageTitle(m.title, m.author, lang),
+      description: bookDescription(m.title, m.author, book.oneLiner, lang),
+      lang,
       path,
+      langs,
       ogType: "article",
     })}
   ${bookJsonLd}
-  ${breadcrumbJsonLd(crumbs)}
+  ${breadcrumbJsonLd(crumbs, lang)}
   <script src="/book.js" defer></script>`,
     body: `<main id="main">
     <div class="band bk-top">
       <div class="in">
-        ${renderBreadcrumb(crumbs)}
+        ${renderBreadcrumb(crumbs, lang)}
         <div class="bk-grid">
           <div>
             <h1>${escapeHtml(short)}${subtitle ? `<span class="sub"><span class="vh">: </span>${escapeHtml(subtitle)}</span>` : ""}</h1>
-            <p class="who">Book summary, by ${authorHtml}${m.year ? `, ${m.year}` : ""}</p>
+            <p class="who">${t.whoHtml(authorHtml, m.year)}${originalTitle !== m.title ? `. ${t.original}: <span lang="en">${escapeHtml(originalTitle)}</span>` : ""}</p>
             ${book.oneLiner ? `<p class="one">${escapeHtml(book.oneLiner)}</p>` : ""}
             ${m.tags.length > 0 ? `<p class="tags">${m.tags.map(escapeHtml).join(", ")}</p>` : ""}
           </div>
@@ -168,9 +182,9 @@ export function renderBookPage(book: Book, listings: BookListing[]): string {
     </div>
     <div class="paper">
       <div class="in rd">
-        <nav class="toc" id="toc" aria-label="Chapters">
+        <nav class="toc" id="toc" aria-label="${t.chapters}">
           ${chapters.map((c) => `<a href="#${c.id}">${c.name}</a>`).join("\n          ")}
-          <button type="button" id="md-open">View Markdown</button>
+          <button type="button" id="md-open">${t.viewMarkdown}</button>
         </nav>
         <div class="tx">
           ${contentHtml}
@@ -180,7 +194,7 @@ export function renderBookPage(book: Book, listings: BookListing[]): string {
     ${relatedHtml}
   </main>
   <dialog id="md" aria-label="Markdown">
-    <div class="md-bar"><strong>Markdown</strong><span><button type="button" id="md-copy">Copy</button><button type="button" id="md-close">Close</button></span></div>
+    <div class="md-bar"><strong>Markdown</strong><span><button type="button" id="md-copy">${t.copy}</button><button type="button" id="md-close">${t.close}</button></span></div>
     <pre id="md-raw">${escapeHtml(book.content)}</pre>
   </dialog>`,
   });

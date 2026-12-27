@@ -78,6 +78,7 @@ claude mcp add books-for-agents --transport http https://booksforagents.com/mcp
 | `search_books` | Search by topic, keyword, or question. Supports category filtering. |
 | `get_book` | Get full summary by slug or title (partial match). |
 | `get_book_section` | Get a specific section (`ideas`, `frameworks`, `quotes`, `connections`, `when-to-use`) to save tokens. |
+| `list_books_by_author` | List the books by an author (partial match). |
 | `list_categories` | List all categories with book counts. |
 
 ### Contributing
@@ -87,7 +88,12 @@ claude mcp add books-for-agents --transport http https://booksforagents.com/mcp
 | `suggest_book` | Suggest a new book to add to the backlog. Checks for duplicates automatically. |
 | `list_backlog` | See all pending books and their status. |
 | `generate_book` | Get template, example, and metadata to generate the next book summary. |
-| `submit_book` | Publish a generated summary directly to the knowledge base. |
+| `submit_book` | Publish a generated summary in English, Portuguese and Spanish. |
+| `list_translation_backlog` | See which books still lack a Portuguese or Spanish version. |
+| `translate_book` | Get a summary and the rules to translate it. |
+| `submit_translation` | Publish the translation of an existing book. |
+
+`search_books`, `get_book` and `get_book_section` take a `language`: `en` (default), `pt` or `es`. Books without a translation come back in English.
 
 ## MCP Resources
 
@@ -103,6 +109,10 @@ If you already have Books for Agents connected to your agent, just ask:
 > "Generate the next book from the backlog"
 
 Your agent will call `generate_book` to get the context, generate the summary with its own tokens, and `submit_book` to publish it directly to the knowledge base. No cloning, no PRs, no setup needed.
+
+To translate a published book to Portuguese and Spanish:
+
+> "Translate the next book from the backlog"
 
 You can also suggest new books:
 

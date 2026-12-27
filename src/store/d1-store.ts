@@ -1,12 +1,15 @@
 import type { Book, BookMetadata } from "../types.js";
 import type { BacklogEntry } from "../tools/generate-book.js";
-import type { BookStore, BookListing, SearchResult, CategoryInfo } from "./book-store.js";
+import type { BookStore, BookListing, SearchResult, CategoryInfo, Translation } from "./book-store.js";
+import type { Lang, TranslationLang } from "../i18n/lang.js";
 import { buildEmbeddingText, fuseScores } from "../utils/embeddings.js";
 import { parseBookFromContent } from "../utils/markdown-parser.js";
 import type { ScoredItem } from "../utils/embeddings.js";
 
 interface D1Database {
   prepare(query: string): D1PreparedStatement;
+  /** Runs the statements in one transaction. */
+  batch(statements: D1PreparedStatement[]): Promise<unknown>;
 }
 
 interface D1PreparedStatement {
@@ -35,6 +38,10 @@ interface Ai {
     model: string,
     input: { text: string[] }
   ): Promise<{ data: number[][] }>;
+  run(
+    model: string,
+    input: { text: string; source_lang: string; target_lang: string }
+  ): Promise<{ translated_text?: string }>;
 }
 
 interface BookRow {
@@ -54,6 +61,13 @@ interface BookRow {
   section_connections: string;
   section_when_to_use: string;
 }
+
+/** Columns of a translation, with the rest of the row taken from the original. */
+const TRANSLATED_ROW = `b.slug, t.title, b.author, b.year, b.category, t.tags, t.language, b.isbn, t.content,
+  t.one_liner, t.section_ideas, t.section_frameworks, t.section_quotes, t.section_connections, t.section_when_to_use`;
+
+const TRANSLATION_MODEL = "@cf/meta/m2m100-1.2b";
+const M2M_LANGS: Record<TranslationLang, string> = { pt: "portuguese", es: "spanish" };
 
 interface BacklogRow {
   title: string;
@@ -345,7 +359,9 @@ export class D1BookStore implements BookStore {
   async getByTitle(titleSubstring: string): Promise<Book | undefined> {
     const pattern = `%${titleSubstring.toLowerCase()}%`;
     const row = await this.db
-      .prepare("SELECT * FROM books WHERE LOWER(title) LIKE ?")
+      .prepare(`SELECT * FROM books WHERE LOWER(title) LIKE ?1
+           OR slug IN (SELECT slug FROM book_translations WHERE LOWER(title) LIKE ?1)`
+      )
       .bind(pattern)
       .first<BookRow>();
     return row ? rowToBook(row) : undefined;
@@ -374,7 +390,7 @@ export class D1BookStore implements BookStore {
     return results.map((r) => r.slug);
   }
 
-  async getListings(): Promise<BookListing[]> {
+  async getListings(lang: Lang = "en"): Promise<BookListing[]> {
     const { results } = await this.db
       .prepare(
         "SELECT slug, title, author, category, tags, one_liner, updated_at, length(content) AS length FROM books ORDER BY title"
@@ -383,7 +399,8 @@ export class D1BookStore implements BookStore {
         updated_at: string | null;
         length: number;
       }>();
-    return results.map((row) => ({
+    const originals: BookListing[] = results.map((row) => ({
+      lang: "en",
       slug: row.slug,
       title: row.title,
       author: row.author,
@@ -393,15 +410,91 @@ export class D1BookStore implements BookStore {
       updatedAt: row.updated_at,
       length: row.length,
     }));
+    if (lang === "en") return originals;
+
+    const translated = await this.db
+      .prepare(
+        "SELECT slug, title, one_liner, updated_at, length(content) AS length FROM book_translations WHERE language = ?"
+      )
+      .bind(lang)
+      .all<{ slug: string; title: string; one_liner: string; updated_at: string; length: number }>();
+    const bySlug = new Map(translated.results.map((row) => [row.slug, row]));
+    // Tags stay in English: they only pick related books, and must match across the catalog.
+    return originals
+      .map((book) => {
+        const t = bySlug.get(book.slug);
+        return t
+          ? { ...book, lang, title: t.title, oneLiner: t.one_liner, updatedAt: t.updated_at, length: t.length }
+          : book;
+      })
+      .sort((a, b) => a.title.localeCompare(b.title, lang));
   }
 
-  async getBySlugs(slugs: string[]): Promise<Map<string, Book>> {
+  async getBySlugs(slugs: string[], lang: Lang = "en"): Promise<Map<string, Book>> {
     if (slugs.length === 0) return new Map();
-    const { results } = await this.db
-      .prepare(`SELECT * FROM books WHERE slug IN (${slugs.map(() => "?").join(",")})`)
-      .bind(...slugs)
-      .all<BookRow>();
+    const marks = slugs.map(() => "?").join(",");
+    const query =
+      lang === "en"
+        ? this.db.prepare(`SELECT * FROM books WHERE slug IN (${marks})`).bind(...slugs)
+        : this.db
+            .prepare(
+              `SELECT ${TRANSLATED_ROW} FROM book_translations t JOIN books b ON b.slug = t.slug
+               WHERE t.language = ? AND b.slug IN (${marks})`
+            )
+            .bind(lang, ...slugs);
+    const { results } = await query.all<BookRow>();
     return new Map(results.map((row) => [row.slug, rowToBook(row)]));
+  }
+
+  async getTranslation(slug: string, lang: TranslationLang): Promise<Book | undefined> {
+    return (await this.getBySlugs([slug], lang)).get(slug);
+  }
+
+  async getTranslationIndex(): Promise<{ slug: string; lang: TranslationLang; updatedAt: string }[]> {
+    const { results } = await this.db
+      .prepare("SELECT slug, language AS lang, updated_at AS updatedAt FROM book_translations ORDER BY slug, language")
+      .all<{ slug: string; lang: TranslationLang; updatedAt: string }>();
+    return results;
+  }
+
+  async insertTranslation(translation: Translation): Promise<void> {
+    await this.translationInsert(translation).all();
+  }
+
+  private translationInsert({ lang, book }: Translation): D1PreparedStatement {
+    return this.db
+      .prepare(
+        `INSERT INTO book_translations (slug, language, title, tags, content, one_liner, section_ideas, section_frameworks, section_quotes, section_connections, section_when_to_use)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        book.metadata.slug,
+        lang,
+        book.metadata.title,
+        JSON.stringify(book.metadata.tags),
+        book.content,
+        book.oneLiner,
+        book.sections.ideas,
+        book.sections.frameworks,
+        book.sections.quotes,
+        book.sections.connections,
+        book.sections.whenToUse
+      );
+  }
+
+  async toEnglish(query: string, from: TranslationLang): Promise<string> {
+    if (!this.ai) return query;
+    try {
+      const { translated_text } = await this.ai.run(TRANSLATION_MODEL, {
+        text: query,
+        source_lang: M2M_LANGS[from],
+        target_lang: "english",
+      });
+      // The model reports bad input as text starting with "ERROR".
+      return translated_text && !translated_text.startsWith("ERROR") ? translated_text : query;
+    } catch {
+      return query; // A worse search is better than none.
+    }
   }
 
   async getAllTitles(): Promise<{ slug: string; title: string }[]> {
@@ -471,8 +564,8 @@ export class D1BookStore implements BookStore {
     return row?.content ?? "";
   }
 
-  async insertBook(book: Book): Promise<void> {
-    await this.db
+  async insertBook(book: Book, translations: Translation[]): Promise<void> {
+    const original = this.db
       .prepare(
         `INSERT INTO books (slug, title, author, year, category, tags, language, isbn, content, one_liner, section_ideas, section_frameworks, section_quotes, section_connections, section_when_to_use, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -494,8 +587,8 @@ export class D1BookStore implements BookStore {
         book.sections.connections,
         book.sections.whenToUse,
         new Date().toISOString().slice(0, 10)
-      )
-      .all();
+      );
+    await this.db.batch([original, ...translations.map((t) => this.translationInsert(t))]);
 
     // Generate embedding and upsert to Vectorize
     if (this.vectorize && this.ai) {

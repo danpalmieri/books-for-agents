@@ -11,12 +11,12 @@ import { listCategories } from "./tools/list-categories.js";
 import { generateBook, listBacklog } from "./tools/generate-book.js";
 import { submitBook } from "./tools/submit-book.js";
 import { suggestBook } from "./tools/suggest-book.js";
+import { listTranslationBacklog, submitTranslation, translateBook } from "./tools/translations.js";
 import { listBooksByAuthor } from "./tools/list-books-by-author.js";
 import { renderHome } from "./pages/home.js";
 import { renderBookPage } from "./pages/book-detail.js";
 import { renderSitemap } from "./pages/sitemap.js";
 import {
-  CATEGORIES,
   isCategory,
   renderAuthorPage,
   renderBooksIndex,
@@ -24,7 +24,10 @@ import {
   renderTopicPage,
   renderTopicsIndex,
 } from "./pages/hubs.js";
-import { TOPICS } from "./pages/topics.js";
+import { LANGS, localePath, splitLocale } from "./i18n/lang.js";
+import type { Lang } from "./i18n/lang.js";
+import { topicsIn } from "./i18n/topics.js";
+import { VALID_CATEGORIES } from "./utils/validation.js";
 import { MCP_GUIDE_PATH, renderMcpGuide } from "./pages/mcp-guide.js";
 import { SITE_URL, authorsWithPages } from "./utils/seo.js";
 import { renderNotFoundPage } from "./pages/not-found.js";
@@ -46,6 +49,7 @@ interface Env {
 /** Per-IP budget for the write tools, keyed by tool name. */
 const WRITE_TOOL_LIMITS: Record<string, { binding: "SUBMIT_LIMITER" | "SUGGEST_LIMITER"; window: string }> = {
   submit_book: { binding: "SUBMIT_LIMITER", window: "3 per minute" },
+  submit_translation: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
   suggest_book: { binding: "SUGGEST_LIMITER", window: "10 per minute" },
 };
 
@@ -121,6 +125,11 @@ const TOOLS = [
           description: "Filter by category (business, psychology, technology, self-improvement)",
         },
         limit: { type: "number", description: "Max number of results (default: 5)" },
+        language: {
+          type: "string",
+          enum: ["en", "pt", "es"],
+          description: "Language of the query and the results (default: en). Books without a translation come back in English.",
+        },
       },
       required: ["query"],
     },
@@ -133,6 +142,11 @@ const TOOLS = [
       properties: {
         slug: { type: "string", description: "Book slug (filename without .md)" },
         title: { type: "string", description: "Book title (partial match supported)" },
+        language: {
+          type: "string",
+          enum: ["en", "pt", "es"],
+          description: "Language of the summary (default: en). Falls back to English when there is no translation.",
+        },
       },
     },
   },
@@ -148,6 +162,11 @@ const TOOLS = [
           type: "string",
           enum: ["ideas", "frameworks", "quotes", "connections", "when-to-use"],
           description: "Section to retrieve",
+        },
+        language: {
+          type: "string",
+          enum: ["en", "pt", "es"],
+          description: "Language of the section (default: en). Falls back to English when there is no translation.",
         },
       },
       required: ["slug", "section"],
@@ -179,7 +198,7 @@ const TOOLS = [
   {
     name: "generate_book",
     description:
-      "Get the full context (template, example, metadata, instructions) to generate a book summary. The agent generates the content using its own tokens, then calls submit_book to submit it.",
+      "Get the full context (template, example, metadata, instructions) to generate a book summary in English, Portuguese and Spanish. The agent generates the content using its own tokens, then calls submit_book to submit it.",
     inputSchema: {
       type: "object" as const,
       properties: {
@@ -193,7 +212,7 @@ const TOOLS = [
   {
     name: "submit_book",
     description:
-      "Publish a generated book summary directly to the knowledge base. Call this after generating content with generate_book. Submissions are validated: the slug must be lowercase-hyphenated, the frontmatter complete with a supported category, all five sections present and substantive, at least one \"**Practical application:**\", a one-sentence summary, and every [[slug]] cross-reference must already exist. Rate limited to 3 per minute.",
+      "Publish a generated book summary directly to the knowledge base, in English, Portuguese and Spanish at once. Call this after generating content with generate_book. Submissions are validated: the slug must be lowercase-hyphenated, the frontmatter complete with a supported category, all five sections present and substantive, at least one \"**Practical application:**\", a one-sentence summary, and every [[slug]] cross-reference must already exist. Each translation must keep the structure of the English original. Rate limited to 3 per minute.",
     inputSchema: {
       type: "object" as const,
       properties: {
@@ -206,10 +225,63 @@ const TOOLS = [
         },
         content: {
           type: "string",
-          description: "The full generated markdown content (starting with --- frontmatter)",
+          description: "The full generated markdown content in English (starting with --- frontmatter)",
+        },
+        translations: {
+          type: "object",
+          properties: {
+            pt: { type: "string", description: "The full markdown in Brazilian Portuguese" },
+            es: { type: "string", description: "The full markdown in Latin American Spanish" },
+          },
+          required: ["pt", "es"],
+          description: "The same summary in the other languages, following the rules from generate_book",
         },
       },
-      required: ["slug", "title", "author", "category", "content"],
+      required: ["slug", "title", "author", "category", "content", "translations"],
+    },
+  },
+  {
+    name: "list_translation_backlog",
+    description:
+      "List the published books that still have no Portuguese (pt) or Spanish (es) version, most wanted first.",
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        language: { type: "string", enum: ["pt", "es"], description: "Only this language (default: both)" },
+      },
+    },
+  },
+  {
+    name: "translate_book",
+    description:
+      "Get a published summary and the rules to translate it to Portuguese and Spanish. The agent translates it with its own tokens, then calls submit_translation once per language.",
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        slug: { type: "string", description: "Book slug (omit to pick the next one in the translation backlog)" },
+        language: {
+          type: "string",
+          enum: ["pt", "es"],
+          description: "Only this language (default: every language the book is missing)",
+        },
+      },
+    },
+  },
+  {
+    name: "submit_translation",
+    description:
+      "Publish the translation of an existing summary. Call this after translate_book. The translation is checked against the English original: same headings, [[slug]] references and practical applications, similar length, right language. An existing translation is not replaced. Rate limited to 10 per minute.",
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        slug: { type: "string", description: "Slug of the published book" },
+        language: { type: "string", enum: ["pt", "es"], description: "Language of the translation" },
+        content: {
+          type: "string",
+          description: "The full translated markdown (starting with --- frontmatter holding title and tags)",
+        },
+      },
+      required: ["slug", "language", "content"],
     },
   },
   {
@@ -282,11 +354,11 @@ async function readResource(store: BookStore, uri: string) {
 async function callTool(name: string, args: Record<string, unknown>, store: BookStore) {
   switch (name) {
     case "search_books":
-      return searchBooks(store, args as { query: string; category?: string; limit?: number });
+      return searchBooks(store, args as { query: string; category?: string; limit?: number; language?: string });
     case "get_book":
-      return getBook(store, args as { slug?: string; title?: string });
+      return getBook(store, args as { slug?: string; title?: string; language?: string });
     case "get_book_section":
-      return getBookSection(store, args as { slug: string; section: "ideas" | "frameworks" | "quotes" | "connections" | "when-to-use" });
+      return getBookSection(store, args as { slug: string; section: "ideas" | "frameworks" | "quotes" | "connections" | "when-to-use"; language?: string });
     case "list_books_by_author":
       return listBooksByAuthor(store, args as { author: string });
     case "list_categories":
@@ -297,9 +369,22 @@ async function callTool(name: string, args: Record<string, unknown>, store: Book
       return generateBook(store, args as { title?: string });
     case "submit_book":
       return submitBook(
-        args as { slug: string; title: string; author: string; category: string; content: string },
+        args as {
+          slug: string;
+          title: string;
+          author: string;
+          category: string;
+          content: string;
+          translations: { pt: string; es: string };
+        },
         store
       );
+    case "list_translation_backlog":
+      return listTranslationBacklog(store, args as { language?: string });
+    case "translate_book":
+      return translateBook(store, args as { slug?: string; language?: string });
+    case "submit_translation":
+      return submitTranslation(store, args as { slug: string; language: string; content: string });
     case "suggest_book":
       return suggestBook(
         args as { title: string; author: string; category: string; year?: number; tags?: string[]; isbn?: string; reason?: string },
@@ -403,59 +488,91 @@ async function handleMessage(
 
 /** Render the HTML page at `pathname`, or null when it isn't a site page. */
 async function renderSitePage(pathname: string, store: BookStore): Promise<Response | null> {
-  if (pathname === "/") return html(renderHome(await store.getListings()));
-  if (pathname === "/books") return html(renderBooksIndex(await store.getListings()));
-  if (pathname === "/topics") return html(renderTopicsIndex());
-  if (pathname === MCP_GUIDE_PATH) {
-    return html(renderMcpGuide((await store.getAllSlugs()).length));
+  const { lang, path } = splitLocale(pathname);
+  if (path === "/") return html(renderHome(await store.getListings(lang), lang));
+  if (path === "/books") return html(renderBooksIndex(await store.getListings(lang), lang));
+  if (path === "/topics") return html(renderTopicsIndex(lang));
+  if (path === MCP_GUIDE_PATH) {
+    return html(renderMcpGuide((await store.getAllSlugs()).length, lang));
   }
 
-  const match = pathname.match(/^\/(books|categories|authors|topics)\/([a-z0-9-]+)$/);
-  if (!match) return null;
+  const match = path.match(/^\/(books|categories|authors|topics)\/([a-z0-9-]+)$/);
+  if (!match) return lang === "en" ? null : html(renderNotFoundPage(lang), 404);
   const [, section, slug] = match;
 
   switch (section) {
     case "books": {
-      const [book, listings] = await Promise.all([store.getBySlug(slug), store.getListings()]);
-      if (book) return html(renderBookPage(book, listings));
+      const [original, translations] = await Promise.all([
+        store.getBySlug(slug),
+        store.getTranslationIndex(),
+      ]);
+      if (!original) break;
+      const langs = LANGS.filter(
+        (l) => l === "en" || translations.some((t) => t.slug === slug && t.lang === l)
+      );
+      // Not translated yet: temporary, because a translation can arrive any day.
+      if (!langs.includes(lang)) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `${SITE_URL}/books/${slug}`, "Cache-Control": "public, max-age=300" },
+        });
+      }
+      const [book, listings] = await Promise.all([
+        lang === "en" ? original : store.getTranslation(slug, lang),
+        store.getListings(lang),
+      ]);
+      if (book) return html(renderBookPage(book, listings, lang, langs, original.metadata.title));
       break;
     }
     case "categories": {
       if (!isCategory(slug)) break;
-      const books = (await store.getListings()).filter((b) => b.category === slug);
-      return html(renderCategoryPage(slug, books));
+      const books = (await store.getListings(lang)).filter((b) => b.category === slug);
+      return html(renderCategoryPage(slug, books, lang));
     }
     case "authors": {
-      const author = authorsWithPages(await store.getListings()).find((a) => a.slug === slug);
-      if (author) return html(renderAuthorPage(author));
+      const byLang = await Promise.all(
+        LANGS.map(async (l) => ({
+          lang: l,
+          author: authorsWithPages(await store.getListings(l), l).find((a) => a.slug === slug),
+        }))
+      );
+      const langs = byLang.filter((p) => p.author).map((p) => p.lang);
+      const author = byLang.find((p) => p.lang === lang)?.author;
+      if (author) return html(renderAuthorPage(author, lang, langs));
       break;
     }
     case "topics": {
-      const topic = TOPICS.find((t) => t.slug === slug);
+      const topic = topicsIn(lang).find((t) => t.slug === slug);
       if (topic) {
-        return html(renderTopicPage(topic, await store.getBySlugs(topic.books.map((b) => b.slug))));
+        const [listings, books] = await Promise.all([
+          store.getListings(lang),
+          store.getBySlugs(topic.books.map((b) => b.slug), lang),
+        ]);
+        return html(renderTopicPage(topic, listings, books, lang));
       }
       break;
     }
   }
-  return html(renderNotFoundPage(), 404);
+  return html(renderNotFoundPage(lang), 404);
 }
 
 async function buildSitemap(store: BookStore): Promise<string> {
-  const listings = await store.getListings();
-  return renderSitemap(
-    [
+  const pagesIn = async (lang: Lang) => {
+    const listings = await store.getListings(lang);
+    return [
       { path: "/" },
       { path: "/books" },
       { path: "/topics" },
       { path: MCP_GUIDE_PATH },
-      ...Object.keys(CATEGORIES).map((c) => ({ path: `/categories/${c}` })),
-      ...TOPICS.map((t) => ({ path: `/topics/${t.slug}` })),
-      ...authorsWithPages(listings).map((a) => ({ path: `/authors/${a.slug}` })),
-      ...listings.map((b) => ({ path: `/books/${b.slug}`, lastmod: b.updatedAt })),
-    ],
-    SITE_URL
-  );
+      ...VALID_CATEGORIES.map((c) => ({ path: `/categories/${c}` })),
+      ...topicsIn(lang).map((t) => ({ path: `/topics/${t.slug}` })),
+      ...authorsWithPages(listings, lang).map((a) => ({ path: `/authors/${a.slug}` })),
+      ...listings
+        .filter((b) => b.lang === lang)
+        .map((b) => ({ path: `/books/${b.slug}`, lastmod: b.updatedAt })),
+    ].map((page) => ({ ...page, path: localePath(lang, page.path) }));
+  };
+  return renderSitemap((await Promise.all(LANGS.map(pagesIn))).flat(), SITE_URL);
 }
 
 // --- Fetch Handler ---
@@ -584,7 +701,7 @@ export default {
 
     if (isRead) {
       // /books/ and /books are one page: keep a single URL for it.
-      if (/^\/(books|categories|authors|topics|guides)\/(.*\/)?$/.test(url.pathname)) {
+      if (/^(\/(pt|es))?\/(books|categories|authors|topics|guides)\/(.*\/)?$|^\/(pt|es)\/$/.test(url.pathname)) {
         return Response.redirect(`${url.origin}${url.pathname.replace(/\/+$/, "")}${url.search}`, 301);
       }
       const page = await renderSitePage(url.pathname, store);

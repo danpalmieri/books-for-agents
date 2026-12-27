@@ -1,4 +1,6 @@
 import type { BookStore } from "../store/book-store.js";
+import { TRANSLATION_LANGS } from "../i18n/lang.js";
+import { translationRules } from "./translations.js";
 
 // --- List Backlog ---
 
@@ -108,9 +110,10 @@ export async function generateBook(
       slug,
     },
     instructions: [
-      "Generate a complete book summary in Markdown following the template and example below.",
+      "Generate a complete book summary in Markdown following the template and example below,",
+      "then translate it to Portuguese and Spanish. A book is only published with all three.",
       "",
-      "LANGUAGE: ALL content MUST be written in English. This includes section headings, body text,",
+      "ENGLISH ORIGINAL: ALL of its content MUST be written in English. This includes section headings, body text,",
       "practical applications, framework names, and descriptions. Only direct quotes from the original",
       'book may appear in their original language. Set language: "en" in frontmatter.',
       "",
@@ -128,8 +131,10 @@ export async function generateBook(
       "- Do NOT wrap in markdown code fences",
       "- Output raw markdown only",
       "",
+      "TRANSLATIONS (made from your finished English summary):",
+      ...TRANSLATION_LANGS.flatMap((lang) => [translationRules(lang), ""]),
       "AFTER GENERATING:",
-      `Call the submit_book tool with: slug "${slug}", title "${entry.title}", author "${entry.author}", category "${entry.category}", and the full markdown content.`,
+      `Call the submit_book tool with: slug "${slug}", title "${entry.title}", author "${entry.author}", category "${entry.category}", the full English markdown as content, and translations { "pt": ..., "es": ... } with the full markdown of each.`,
     ].join("\n"),
     existingSlugs: existingSlugs.map((s) => `[[${s}]]`),
     template,

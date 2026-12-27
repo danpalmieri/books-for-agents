@@ -1,5 +1,6 @@
 import type { Book } from "../types.js";
 import type { BacklogEntry } from "../tools/generate-book.js";
+import type { Lang, TranslationLang } from "../i18n/lang.js";
 
 export interface SearchResult {
   book: Book;
@@ -14,6 +15,8 @@ export interface CategoryInfo {
 
 /** What index pages need to list and link a book, without its content. */
 export interface BookListing {
+  /** Language of the title, one-liner and page: English when there is no translation. */
+  lang: Lang;
   slug: string;
   title: string;
   author: string;
@@ -25,6 +28,12 @@ export interface BookListing {
   length: number;
 }
 
+/** A translated summary. `book.metadata` keeps the original's author, year, category and ISBN. */
+export interface Translation {
+  lang: TranslationLang;
+  book: Book;
+}
+
 export interface BookStore {
   search(query: string, category?: string, limit?: number): Promise<SearchResult[]>;
   getBySlug(slug: string): Promise<Book | undefined>;
@@ -32,14 +41,23 @@ export interface BookStore {
   getByAuthor(authorSubstring: string): Promise<Book[]>;
   getAllBooks(): Promise<Book[]>;
   getAllSlugs(): Promise<string[]>;
-  getListings(): Promise<BookListing[]>;
-  getBySlugs(slugs: string[]): Promise<Map<string, Book>>;
+  /** The whole catalog, with titles and one-liners in `lang` where a translation exists. */
+  getListings(lang?: Lang): Promise<BookListing[]>;
+  /** Books by slug. With a translation language, only the ones translated to it. */
+  getBySlugs(slugs: string[], lang?: Lang): Promise<Map<string, Book>>;
+  getTranslation(slug: string, lang: TranslationLang): Promise<Book | undefined>;
+  /** Which translations exist, with their dates. */
+  getTranslationIndex(): Promise<{ slug: string; lang: TranslationLang; updatedAt: string }[]>;
+  insertTranslation(translation: Translation): Promise<void>;
+  /** Translate a search query to English, the language of the search index. */
+  toEnglish(query: string, from: TranslationLang): Promise<string>;
   getAllTitles(): Promise<{ slug: string; title: string }[]>;
   getCategories(): Promise<CategoryInfo[]>;
   getBacklog(): Promise<BacklogEntry[]>;
   getTemplate(): Promise<string>;
   getExample(): Promise<string>;
-  insertBook(book: Book): Promise<void>;
+  /** Publish a book and its translations together: all are stored or none. */
+  insertBook(book: Book, translations: Translation[]): Promise<void>;
   insertBacklogEntry(entry: BacklogEntry): Promise<void>;
   updateBacklogStatus(title: string, status: string, contributor: string): Promise<boolean>;
   getRecentBooksMeta(limit: number): Promise<{ slug: string; title: string; author: string; category: string }[]>;
