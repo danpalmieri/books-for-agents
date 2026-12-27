@@ -84,6 +84,10 @@ write tool runs before touching D1:
 `submit_book` is additionally rate limited per IP to 3/min, and `submit_translation`,
 `submit_mind_map`, `suggest_book`, `generate_book`, `translate_book` and `generate_mind_map` to 10/min, via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
 
+## MCP Registry
+
+`server.json` is the server's entry in the official MCP Registry, as `io.github.danpalmieri/books-for-agents`. Merging a change to it into `main` publishes it (`.github/workflows/publish-mcp.yml`). A published version cannot be changed, so bump `version` there, and in `src/worker.ts`, with every change.
+
 ## Environment Variables
 
 - `ADMIN_TOKEN`: Required for the `/_admin/reindex` and `/_admin/resync-sections`
