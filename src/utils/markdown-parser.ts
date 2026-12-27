@@ -32,8 +32,8 @@ function parseFrontmatter(raw: string): Record<string, unknown> {
       }
     }
 
-    // Parse numbers
-    if (typeof value === "string" && /^\d+$/.test(value)) {
+    // Parse numbers. An ISBN is an identifier: as a number it is stored as "978....0"
+    if (key !== "isbn" && typeof value === "string" && /^\d+$/.test(value)) {
       value = parseInt(value, 10);
     }
 

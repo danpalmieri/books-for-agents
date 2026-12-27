@@ -133,10 +133,16 @@ export function validateSuggestion(input: {
 const MIN_SECTION_LENGTH = {
   ideas: 600,
   frameworks: 200,
-  quotes: 150,
+  // Low on purpose: one real quote must pass, or agents invent the others.
+  quotes: 40,
   connections: 150,
   whenToUse: 150,
 } as const;
+
+/** Fewest and most key ideas in a summary. */
+export const IDEA_LIMITS = [3, 8] as const;
+
+const MIN_TAGS = 3;
 
 const MIN_CONTENT_LENGTH = 2500;
 const MIN_ONE_LINER_LENGTH = 40;
@@ -148,6 +154,18 @@ const SECTION_LABELS: Record<keyof typeof MIN_SECTION_LENGTH, string> = {
   connections: "Connections with Other Books",
   whenToUse: "When to Use This Knowledge",
 };
+
+/** An ISBN-10 or ISBN-13 with a correct check digit, which invented ones rarely have. */
+export function isValidIsbn(value: string): boolean {
+  const digits = value.replace(/[\s-]/g, "").toUpperCase();
+  if (/^97[89]\d{10}$/.test(digits)) {
+    return [...digits].reduce((sum, d, i) => sum + Number(d) * (i % 2 ? 3 : 1), 0) % 10 === 0;
+  }
+  if (/^\d{9}[\dX]$/.test(digits)) {
+    return [...digits].reduce((sum, d, i) => sum + (d === "X" ? 10 : Number(d)) * (10 - i), 0) % 11 === 0;
+  }
+  return false;
+}
 
 export interface SubmissionContext {
   /** Slugs already published, used to validate `[[slug]]` cross-references. */
@@ -217,8 +235,30 @@ export function validateSubmission(
     }
   }
 
-  if (!/\*\*(?:Practical application|Aplicação prática):\*\*/.test(book.content)) {
-    errors.push('no "**Practical application:**" found. Each key idea needs one.');
+  const { year, tags, isbn } = book.metadata;
+  if (!year) errors.push("the frontmatter needs the `year` the book was first published.");
+  if (!Array.isArray(tags) || tags.length < MIN_TAGS) {
+    errors.push(`the frontmatter needs \`tags\` as a JSON array with at least ${MIN_TAGS} topics.`);
+  }
+  if (isbn && !isValidIsbn(isbn)) {
+    errors.push(`isbn "${isbn}" is not a valid ISBN. Correct it, or leave it as "" if you cannot confirm it.`);
+  }
+
+  // Each idea is checked by itself, so the message can say which one to fix.
+  const ideas = book.sections.ideas.split(/^### /m).slice(1);
+  if (book.sections.ideas && (ideas.length < IDEA_LIMITS[0] || ideas.length > IDEA_LIMITS[1])) {
+    errors.push(
+      `"Key Ideas" has ${ideas.length} "### " ideas. Use ${IDEA_LIMITS[0]} to ${IDEA_LIMITS[1]}, as many as the book has.`
+    );
+  }
+  for (const idea of ideas) {
+    if (!idea.includes("**Practical application:**")) {
+      errors.push(`the idea "${idea.split("\n")[0].trim()}" has no "**Practical application:**".`);
+    }
+  }
+
+  if (book.sections.quotes && !/^>\s*\S/m.test(book.sections.quotes)) {
+    errors.push('"Key Quotes" needs at least one quote, in the form `> "Exact words." — Author`.');
   }
 
   const referenced = [...new Set([...book.content.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1]))];

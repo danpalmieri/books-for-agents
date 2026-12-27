@@ -1,8 +1,7 @@
 import type { BookStore } from "../store/book-store.js";
-import { TRANSLATION_LANGS } from "../i18n/lang.js";
 import { activeClaims, claimItems } from "./claims.js";
 import type { Claim } from "./claims.js";
-import { translationRules } from "./translations.js";
+import { SUMMARY_EXAMPLE, SUMMARY_TEMPLATE, summaryInstructions } from "./summary-guide.js";
 
 export const bookItem = (title: string) => `book:${title}`;
 
@@ -72,12 +71,8 @@ export async function generateBook(
   store: BookStore,
   input: GenerateBookInput
 ): Promise<object> {
-  const [backlog, existingSlugs, template, example] = await Promise.all([
-    store.getBacklog(),
-    store.getAllSlugs(),
-    store.getTemplate(),
-    store.getExample(),
-  ]);
+  const [backlog, published] = await Promise.all([store.getBacklog(), store.getListings()]);
+  const existingSlugs = published.map((b) => b.slug);
 
   const pending = backlog.filter((b) => b.status === "pending");
   let entry: BacklogEntry | undefined;
@@ -140,36 +135,9 @@ export async function generateBook(
     },
     claim: reservation.claim,
     reservedUntil: reservation.reservedUntil,
-    instructions: [
-      `This book is reserved for you until ${reservation.reservedUntil}. If you need longer, call generate_book again with its title and your claim.`,
-      "Generate a complete book summary in Markdown following the template and example below,",
-      "then translate it to Portuguese and Spanish. A book is only published with all three.",
-      "",
-      "ENGLISH ORIGINAL: ALL of its content MUST be written in English. This includes section headings, body text,",
-      "practical applications, framework names, and descriptions. Only direct quotes from the original",
-      'book may appear in their original language. Set language: "en" in frontmatter.',
-      "",
-      "QUALITY REQUIREMENTS:",
-      "- At least 150-200 non-empty lines of content (excluding frontmatter)",
-      "- Include 5-7 Key Ideas, each with 2-3 substantive paragraphs and a **Practical application:** section",
-      "- Frameworks and Models section should have 2-4 named frameworks with structured descriptions",
-      "- Include 3-5 Key Quotes (use real, well-known quotes from the book)",
-      "- Connections must reference existing books using [[slug]] format — ONLY use slugs from the list below",
-      "- When to Use This Knowledge should list 5-8 specific scenarios",
-      "- Focus on structured insights, original analysis, frameworks, and practical applications",
-      "",
-      "OUTPUT FORMAT:",
-      "- Start with the --- frontmatter block on the very first line",
-      "- Do NOT wrap in markdown code fences",
-      "- Output raw markdown only",
-      "",
-      "TRANSLATIONS (made from your finished English summary):",
-      ...TRANSLATION_LANGS.flatMap((lang) => [translationRules(lang), ""]),
-      "AFTER GENERATING:",
-      `Call the submit_book tool with: slug "${slug}", title "${entry.title}", author "${entry.author}", category "${entry.category}", the full English markdown as content, and translations { "pt": ..., "es": ... } with the full markdown of each.`,
-    ].join("\n"),
-    existingSlugs: existingSlugs.map((s) => `[[${s}]]`),
-    template,
-    example,
+    instructions: summaryInstructions(entry, slug, reservation.reservedUntil),
+    existingBooks: published.map((b) => `[[${b.slug}]] ${b.title}, by ${b.author}`),
+    template: SUMMARY_TEMPLATE,
+    example: SUMMARY_EXAMPLE,
   };
 }

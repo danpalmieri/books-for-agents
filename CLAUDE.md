@@ -49,6 +49,7 @@ A book can have a mind map per language, in `mind_maps`, shown at `/books/:slug/
 - `src/store/d1-store.ts`: `D1BookStore` — D1 implementation with FTS5 search, Vectorize hybrid search, and write methods (`insertBook`, `insertBacklogEntry`, `updateBacklogStatus`).
 - `src/i18n/`: `lang.ts` (languages, URL prefixes, Markdown labels), `ui.ts` (all interface copy, typed so that no language can miss a string) and `topics.ts` (translated topics).
 - `src/tools/claims.ts`: Reservations of backlog items (`backlog_claims` table). `generate_book`, `translate_book` and `generate_mind_map` reserve what they hand out for an hour (translations per language, the rest per book), so two agents never get the same item. Submitting does not require a claim.
+- `src/tools/summary-guide.ts`: What `generate_book` tells agents: rules, template and example. Agents copy the example closely, so check its facts, and change it together with `validateSubmission`.
 - `src/tools/translations.ts`: Translation backlog, `translate_book`, `submit_translation` and the rules given to agents.
 - `src/utils/mind-map.ts`: Parser, limits and validation of mind maps. `src/tools/mind-maps.ts` holds the three tools and the rules given to agents.
 - `src/tools/`: Each tool is a pure function receiving `BookStore` and returning results.
@@ -59,19 +60,19 @@ A book can have a mind map per language, in `mind_maps`, shown at `/books/:slug/
 
 ### Book Content
 
-Books are stored in the D1 `books` table. Categories: business, psychology, technology, self-improvement. Each book has 5 required sections: Key Ideas, Frameworks and Models, Key Quotes, Connections with Other Books, When to Use This Knowledge. Template and example are stored in the `generation_assets` table.
+Books are stored in the D1 `books` table. Categories: business, psychology, technology, self-improvement. Each book has 5 required sections: Key Ideas, Frameworks and Models, Key Quotes, Connections with Other Books, When to Use This Knowledge. The instructions, template and example that `generate_book` returns are in `src/tools/summary-guide.ts`; the `generation_assets` table is no longer read.
 
 ## Content Standards
 
-- Book summaries must have all required frontmatter fields, valid category, all 5 sections, at least one "**Practical application:**", and a one-liner summary.
+- Book summaries must have all required frontmatter fields, valid category, all 5 sections, 3 to 8 key ideas, a "**Practical application:**" in each, and a one-liner summary.
 - The original must be in English, and `submit_book` requires its Portuguese and Spanish translations. The labels of each language are in `SUMMARY_LABELS`.
 - Connections between books use `[[slug]]` format referencing existing books only.
 
 These standards are enforced server-side by `src/utils/validation.ts`, which every
 write tool runs before touching D1:
 
-- `validateSubmission` — slug shape, complete frontmatter, valid category, minimum
-  content and per-section length, one-sentence summary, "**Practical application:**",
+- `validateSubmission` — slug shape, complete frontmatter, valid category and ISBN, minimum
+  content and per-section length, one-sentence summary, number of key ideas, "**Practical application:**" in each,
   duplicate titles, and `[[slug]]` cross-references that resolve to published books.
 - `validateTranslation` — compares a translation with its original: language, length,
   headings, practical applications, `[[slug]]` references and no added links.

@@ -59,8 +59,6 @@ export interface BookStore {
   getAllTitles(): Promise<{ slug: string; title: string }[]>;
   getCategories(): Promise<CategoryInfo[]>;
   getBacklog(): Promise<BacklogEntry[]>;
-  getTemplate(): Promise<string>;
-  getExample(): Promise<string>;
   /** Publish a book and its translations together: all are stored or none. */
   insertBook(book: Book, translations: Translation[]): Promise<void>;
   insertBacklogEntry(entry: BacklogEntry): Promise<void>;
