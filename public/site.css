@@ -25,6 +25,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .nav nav{display:flex;gap:clamp(18px,2.6vw,38px)}
 .nav nav a{text-decoration:none;font-size:15px;padding:12px 0;background:linear-gradient(currentColor,currentColor) 0 calc(100% - 9px)/0 1px no-repeat;transition:background-size .35s}
 .nav nav a:hover{background-size:100% 1px}
+.langs{display:flex;gap:10px;font-size:15px;padding:12px 0}.nav .langs a{padding:0;background:none;opacity:.72}.nav .langs a:hover{opacity:1}.langs b{font-weight:500;border-bottom:1px solid}
 
 .hero{position:relative;height:100svh;min-height:700px;max-height:1180px;overflow:hidden;background:radial-gradient(70% 60% at 62% 38%,#7a1c2c 0,#561220 40%,var(--lac) 78%)}
 .stage{position:absolute;inset:0;cursor:grab;touch-action:pan-y}
@@ -200,7 +201,7 @@ dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;font-size:14
 
 @media(max-width:860px){
  body{font-size:16px}
- .nav{padding-top:12px}.nav nav a.ext{display:none}.mark{font-size:22px}
+ .nav{padding-top:12px;flex-wrap:wrap}.nav nav{width:100%}.nav nav a{padding:9px 0}.nav nav a.ext{display:none}.langs{margin-left:auto;padding:9px 0}.mark{font-size:22px}
  .hero{min-height:760px;height:100svh}
  .hero-copy{width:auto;right:var(--pad);top:84px}
  .hero-copy p{margin:16px 0 20px;font-size:16px}

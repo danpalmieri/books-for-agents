@@ -1,7 +1,8 @@
 /**
- * Server-side gates for the write tools (`submit_book`, `suggest_book`).
+ * Server-side gates for the write tools (`submit_book`, `submit_translation`,
+ * `suggest_book`).
  *
- * Two independent layers:
+ * Two independent layers, plus a comparison with the original for translations:
  *  1. A structural quality gate — a summary must actually look like a summary
  *     (valid slug, complete frontmatter, five populated sections, real
  *     cross-references). This is what stops the bulk of automated junk.
@@ -12,6 +13,8 @@
  */
 
 import type { Book } from "../types.js";
+import { LANGS, LANG_NAMES, SUMMARY_LABELS } from "../i18n/lang.js";
+import type { Lang, TranslationLang } from "../i18n/lang.js";
 
 export const VALID_CATEGORIES = [
   "business",
@@ -225,6 +228,94 @@ export function validateSubmission(
       `cross-references point to books that do not exist: ${unknown.join(", ")}. Only use slugs returned by generate_book, and call suggest_book to queue the missing ones.`
     );
   }
+
+  return errors;
+}
+
+/** Common words that tell the three languages apart. */
+const LANGUAGE_WORDS: Record<Lang, Set<string>> = {
+  en: new Set(["the", "and", "of", "is", "that", "to", "with", "for", "you", "are"]),
+  pt: new Set(["não", "uma", "você", "são", "em", "um", "os", "do", "da", "é", "ao", "mais"]),
+  es: new Set(["el", "los", "las", "una", "y", "es", "del", "en", "un", "al", "más"]),
+};
+
+function detectLanguage(text: string): Lang {
+  const counts: Record<Lang, number> = { en: 0, pt: 0, es: 0 };
+  for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
+    for (const lang of LANGS) if (LANGUAGE_WORDS[lang].has(word)) counts[lang]++;
+  }
+  return LANGS.reduce((best, lang) => (counts[lang] > counts[best] ? lang : best));
+}
+
+const slugLinks = (text: string) => new Set([...text.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1]));
+const webLinks = (text: string) => new Set(text.match(/(?:https?:)?\/\/[^\s)>\]"]+/gi) ?? []);
+const count = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).length;
+
+/**
+ * A translation is measured against its original: same structure and
+ * references, similar length, right language. Portuguese and Spanish run
+ * somewhat longer than English.
+ */
+export function validateTranslation(book: Book, original: Book, lang: TranslationLang): string[] {
+  const errors: string[] = [];
+  const labels = SUMMARY_LABELS[lang];
+  const source = original.content;
+  const text = book.content;
+
+  const { title } = book.metadata;
+  if (title.length < 2 || title.length > 200) {
+    errors.push("the frontmatter needs a `title`, up to 200 characters.");
+  }
+
+  const ratio = text.length / source.length;
+  if (ratio < 0.75 || ratio > 1.7) {
+    errors.push(
+      `the translation has ${text.length} characters and the original ${source.length}. Translate all of it, without summarizing or adding.`
+    );
+  }
+
+  const detected = detectLanguage(text);
+  if (detected !== lang) {
+    errors.push(`the text reads as ${LANG_NAMES[detected].english}, not ${LANG_NAMES[lang].english}.`);
+  }
+
+  if (original.oneLiner && book.oneLiner.length < MIN_ONE_LINER_LENGTH) {
+    errors.push(`missing the "> **${labels.oneLiner}:** ..." line.`);
+  }
+
+  for (const key of Object.keys(SECTION_LABELS) as (keyof typeof SECTION_LABELS)[]) {
+    const from = original.sections[key].length;
+    if (from === 0) continue;
+    const to = book.sections[key].length;
+    if (to === 0) errors.push(`missing the "## ${labels[key]}" section.`);
+    else if (to < from * 0.6) errors.push(`section "${labels[key]}" is much shorter than the original.`);
+  }
+
+  for (const [name, pattern] of [
+    ['"##"', /^## /gm],
+    ['"###"', /^### /gm],
+  ] as const) {
+    const [from, to] = [count(source, pattern), count(text, pattern)];
+    if (from !== to) errors.push(`the original has ${from} ${name} headings and the translation ${to}.`);
+  }
+
+  const practical = count(source, /\*\*Practical application:\*\*/gi);
+  const translatedPractical = count(text, new RegExp(`\\*\\*${labels.practical}:\\*\\*`, "gi"));
+  if (practical !== translatedPractical) {
+    errors.push(
+      `the original has ${practical} "**Practical application:**" and the translation ${translatedPractical} "**${labels.practical}:**".`
+    );
+  }
+
+  const [from, to] = [slugLinks(source), slugLinks(text)];
+  const missing = [...from].filter((s) => !to.has(s));
+  const extra = [...to].filter((s) => !from.has(s));
+  if (missing.length > 0) errors.push(`missing cross-references: ${missing.join(", ")}.`);
+  if (extra.length > 0) errors.push(`cross-references that are not in the original: ${extra.join(", ")}.`);
+
+  const known = webLinks(source);
+  const added = [...webLinks(text)].filter((url) => !known.has(url));
+  if (added.length > 0) errors.push(`links that are not in the original: ${added.join(", ")}.`);
 
   return errors;
 }

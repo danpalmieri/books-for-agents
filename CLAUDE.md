@@ -22,11 +22,20 @@ npm run db:reindex     # Reindex Vectorize embeddings
 
 - **HTTP Worker** (`src/worker.ts`): Cloudflare Worker implementing JSON-RPC 2.0 manually (no MCP SDK). Reads/writes data from Cloudflare D1 database. Deployed to `booksforagents.com/mcp`.
 
-The server exposes 8 MCP tools and 2 resource types. Write operations (`submit_book`, `suggest_book`) go directly to D1.
+The server exposes 12 MCP tools and 2 resource types. Write operations (`submit_book`, `submit_translation`, `suggest_book`) go directly to D1.
 
 ### Data Flow
 
-All book data lives in D1. `submit_book` parses markdown content and inserts directly into D1 + Vectorize. `suggest_book` inserts directly into the backlog table.
+All book data lives in D1. `submit_book` parses markdown content in English, Portuguese and Spanish and inserts all three into D1, plus the English one into Vectorize. `suggest_book` inserts directly into the backlog table.
+
+### Languages
+
+English is the original and lives in `books`. Portuguese (`pt`) and Spanish (`es`) versions live in `book_translations`, keyed by slug and language; year, author, category and ISBN always come from `books`.
+
+- Pages share one path, prefixed by `/pt` or `/es`. A book without a translation redirects (302) from the prefixed URL to the English page, and lists in that language link to the English page with a label.
+- Each page declares the languages it exists in (`langs` in `Locale`), which drives `hreflang` and the language switcher.
+- The translation backlog is derived: any published book with no row for a language is in it. `PRIORITY` in `src/tools/translations.ts` sets which come first.
+- The search index is English. A query in another language is translated by Workers AI before searching.
 
 ### Key Modules
 
@@ -34,6 +43,8 @@ All book data lives in D1. `submit_book` parses markdown content and inserts dir
 - `src/utils/embeddings.ts`: Embedding text builder and score fusion for hybrid search (FTS + Vectorize).
 - `src/store/book-store.ts`: `BookStore` interface with read and write methods.
 - `src/store/d1-store.ts`: `D1BookStore` — D1 implementation with FTS5 search, Vectorize hybrid search, and write methods (`insertBook`, `insertBacklogEntry`, `updateBacklogStatus`).
+- `src/i18n/`: `lang.ts` (languages, URL prefixes, Markdown labels), `ui.ts` (all interface copy, typed so that no language can miss a string) and `topics.ts` (translated topics).
+- `src/tools/translations.ts`: Translation backlog, `translate_book`, `submit_translation` and the rules given to agents.
 - `src/tools/`: Each tool is a pure function receiving `BookStore` and returning results.
 - `src/pages/`: Server-rendered site pages. `home.ts` renders `/`; `layout.ts` holds the shared head, nav, footer and page shell; `hubs.ts` renders `/books`, `/categories/*`, `/authors/*` and `/topics/*`; `book-detail.ts` renders `/books/:slug` and treats submitted Markdown as untrusted (raw HTML is escaped, links limited to http(s) and site paths); `topics.ts` is the curated topic content (add a topic there and it gets a page, links and a sitemap entry).
 - `public/`: Static assets. `site.css` is the only stylesheet. `cover.js` draws each book's cover from its slug, title and category; `hero.js` is the three.js shelf on the home page; `home.js` and `book.js` add interaction. Every page must work without these scripts.
@@ -47,7 +58,7 @@ Books are stored in the D1 `books` table. Categories: business, psychology, tech
 ## Content Standards
 
 - Book summaries must have all required frontmatter fields, valid category, all 5 sections, at least one "**Practical application:**", and a one-liner summary.
-- Content must be in English. Section headings are supported in both English and Portuguese.
+- The original must be in English, and `submit_book` requires its Portuguese and Spanish translations. The labels of each language are in `SUMMARY_LABELS`.
 - Connections between books use `[[slug]]` format referencing existing books only.
 
 These standards are enforced server-side by `src/utils/validation.ts`, which every
@@ -56,14 +67,16 @@ write tool runs before touching D1:
 - `validateSubmission` — slug shape, complete frontmatter, valid category, minimum
   content and per-section length, one-sentence summary, "**Practical application:**",
   duplicate titles, and `[[slug]]` cross-references that resolve to published books.
+- `validateTranslation` — compares a translation with its original: language, length,
+  headings, practical applications, `[[slug]]` references and no added links.
 - `validateSuggestion` — title/author/category sanity for backlog entries.
 - `testArtifactReason` — name heuristic for synthetic entries ("A Very Unique Test
   Book XYZ123" by "Test Author"). Deliberately conservative: real titles containing
   "test" (Test Driven Development, The Mom Test) must pass. Changes to the token
   lists should be checked against the whole catalog for false positives.
 
-`submit_book` and `suggest_book` are additionally rate limited per IP (3/min and
-10/min) via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
+`submit_book` is additionally rate limited per IP to 3/min, and `submit_translation`
+and `suggest_book` to 10/min, via the `SUBMIT_LIMITER` / `SUGGEST_LIMITER` bindings in `wrangler.toml`.
 
 ## Environment Variables
 

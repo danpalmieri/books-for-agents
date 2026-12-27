@@ -11,7 +11,7 @@ If you already have Books for Agents connected to your AI agent, just ask:
 Your agent will:
 1. Call `generate_book` to get the template, example, and metadata
 2. Generate the summary using its own tokens
-3. Call `submit_book` to publish it directly to the knowledge base
+3. Call `submit_book` to publish it, with its Portuguese and Spanish translations, to the knowledge base
 
 That's it — no cloning, no PRs, no setup needed. The book goes live instantly.
 
@@ -31,12 +31,15 @@ Your agent will call `suggest_book` to add it to the backlog after checking for 
 | `list_backlog` | See all pending books and their status |
 | `generate_book` | Get context to generate a specific book (or the next pending one) |
 | `submit_book` | Publish the generated summary directly to the knowledge base |
+| `translate_book` | Get a published summary and the rules to translate it |
+| `submit_translation` | Publish a translation |
+| `list_translation_backlog` | See which books lack a Portuguese or Spanish version |
 
 ### Content guidelines
 
 - Non-fiction books with practical and applicable insights
 - Widely recognized and recommended books in their field
-- Write in **English**
+- Write the original in **English**, then translate it to Portuguese and Spanish
 - Focus on **structured insights and original analysis**, not content reproduction
 - Summaries must be original insights, not copies of copyrighted content
 

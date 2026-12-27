@@ -51,21 +51,23 @@ function escapeRegExp(value: string): string {
  * Accepted `## ` headings per section, canonical first. Summaries in the
  * knowledge base predate the current template and use several spellings
  * (`Connections` vs `Connections with Other Books`, `Key Frameworks` vs
- * `Frameworks and Models`), plus the Portuguese variants.
+ * `Frameworks and Models`), plus the Portuguese and Spanish ones.
  */
 export const SECTION_HEADINGS = {
-  ideas: ["Key Ideas", "Core Ideas", "Principais Ideias"],
+  ideas: ["Key Ideas", "Core Ideas", "Principais Ideias", "Ideas Principales"],
   frameworks: [
     "Frameworks and Models",
     "Key Frameworks",
     "Frameworks",
     "Frameworks e Modelos",
+    "Marcos y Modelos",
   ],
-  quotes: ["Key Quotes", "Quotes", "Citações-Chave"],
+  quotes: ["Key Quotes", "Quotes", "Citações-Chave", "Citas Clave"],
   connections: [
     "Connections with Other Books",
     "Connections",
     "Conexões com Outros Livros",
+    "Conexiones con Otros Libros",
   ],
   whenToUse: [
     "When to Use This Knowledge",
@@ -73,6 +75,7 @@ export const SECTION_HEADINGS = {
     "When to Read This Book",
     "When to Use",
     "Quando Usar Este Conhecimento",
+    "Cuándo Usar Este Conocimiento",
   ],
 } as const;
 
@@ -81,6 +84,7 @@ const ONE_LINER_HEADINGS = [
   "One-Sentence Summary",
   "One-line summary",
   "Resumo em uma frase",
+  "Resumen en una frase",
 ];
 
 function extractSection(content: string, heading: string): string {
@@ -105,7 +109,7 @@ function extractAnySection(content: string, headings: readonly string[]): string
 
 function extractOneLiner(content: string): string {
   const match = content.match(
-    />\s*\*\*(?:Resumo em uma frase|One-sentence summary):\*\*\s*(.*?)(?:\n|$)/i
+    />\s*\*\*(?:Resumo em uma frase|Resumen en una frase|One-sentence summary):\*\*\s*(.*?)(?:\n|$)/i
   );
   if (match) return match[1].trim();
 

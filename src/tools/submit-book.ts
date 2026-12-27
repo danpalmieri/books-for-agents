@@ -1,4 +1,7 @@
-import type { BookStore } from "../store/book-store.js";
+import type { BookStore, Translation } from "../store/book-store.js";
+import { TRANSLATION_LANGS } from "../i18n/lang.js";
+import type { TranslationLang } from "../i18n/lang.js";
+import { readTranslation } from "./translations.js";
 import { parseBookFromContent } from "../utils/markdown-parser.js";
 import { validateSubmission } from "../utils/validation.js";
 
@@ -8,6 +11,8 @@ export interface SubmitBookInput {
   author: string;
   category: string;
   content: string;
+  /** Full Markdown of the same summary in each other language. */
+  translations: Record<TranslationLang, string>;
 }
 
 export async function submitBook(
@@ -34,6 +39,18 @@ export async function submitBook(
     existingTitles: published.map((b) => b.title.trim().toLowerCase()),
   });
 
+  const translations: Translation[] = [];
+  for (const lang of TRANSLATION_LANGS) {
+    const content = input.translations?.[lang];
+    if (typeof content !== "string" || !content.trim()) {
+      errors.push(`translations.${lang} is required: every book is published in English, Portuguese and Spanish.`);
+      continue;
+    }
+    const translation = readTranslation(content, lang, book);
+    errors.push(...translation.errors.map((e) => `translations.${lang}: ${e}`));
+    translations.push({ lang, book: translation.book });
+  }
+
   if (errors.length > 0) {
     return {
       error: `Submission rejected: it does not meet the content standards (${errors.length} problem${errors.length > 1 ? "s" : ""}).`,
@@ -44,7 +61,7 @@ export async function submitBook(
   }
 
   // Insert into D1
-  await store.insertBook(book);
+  await store.insertBook(book, translations);
 
   // Mark backlog entry as done
   await store.updateBacklogStatus(input.title, "done", "mcp-agent");
@@ -57,7 +74,7 @@ export async function submitBook(
     success: true,
     slug: input.slug,
     title: input.title,
-    message: `Book "${input.title}" published directly to the knowledge base. It is now available via search_books and get_book.`,
+    message: `Book "${input.title}" published in English, Portuguese and Spanish. It is now available via search_books and get_book.`,
   };
 
   if (pending.length > 0) {

@@ -6,7 +6,7 @@
     e.append(...kids);
     return e;
   };
-  const books = JSON.parse($('catalog').textContent);
+  const { lang, books } = JSON.parse($('catalog').textContent);
   const bySlug = Object.fromEntries(books.map((b) => [b.s, b]));
   const press = (buttons, active) => buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === active)));
 
@@ -20,7 +20,7 @@
       const res = await fetch('/mcp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'search_books', arguments: { query, limit: 3 } } }),
+        body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'search_books', arguments: { query, limit: 3, language: lang } } }),
       });
       results = JSON.parse((await res.json()).result.content[0].text).results ?? [];
     } catch {
@@ -29,7 +29,7 @@
     if (id !== asked) return;
     $('ans').removeAttribute('aria-busy');
     if (!results?.length) {
-      $('ans').replaceChildren(el('p', { className: 'miss', textContent: results ? 'No book in the library answers that yet.' : 'The search did not respond. Try again in a moment.' }));
+      $('ans').replaceChildren(el('p', { className: 'miss', textContent: results ? TEXT.noAnswer : TEXT.searchFailed }));
       return;
     }
     $('ans').replaceChildren(
@@ -37,7 +37,7 @@
         const b = { s: r.slug, t: r.title.split(': ')[0], a: r.author, c: r.category };
         const text = el('div', {}, el('h3', { textContent: b.t }), el('div', { className: 'by' }, el('span', { textContent: b.a }), el('b', { textContent: r.relevanceScore.toFixed(2) })));
         if (r.oneLiner) text.append(el('p', { textContent: r.oneLiner }));
-        return el('a', { className: 'hit', href: `/books/${b.s}` }, drawCover(b, 340), text);
+        return el('a', { className: 'hit', href: bySlug[b.s]?.u ?? `/books/${b.s}` }, drawCover(b, 340), text);
       }),
     );
   }
@@ -65,7 +65,7 @@
     const q = $('find').value.trim().toLowerCase();
     const list = books.filter((b) => (category === 'all' || b.c === category) && `${b.f} ${b.a}`.toLowerCase().includes(q));
     $('wall').replaceChildren(...list.flatMap((b, i) => {
-      const a = el('a', { href: `/books/${b.s}`, textContent: b.t });
+      const a = el('a', { href: b.u, textContent: b.t });
       return i ? [el('i', { textContent: '/' }), ' ', a] : [a];
     }));
     $('none').hidden = list.length > 0;
@@ -113,7 +113,7 @@
     const s = el('script', { src: 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js', integrity: 'sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O', crossOrigin: 'anonymous' });
     s.onerror = flatShelf;
     s.onload = () => {
-      const shelf = startShelf(row, start, (b) => { $('now-t').textContent = b.t; $('now-a').textContent = b.a; $('now-link').href = `/books/${b.s}`; });
+      const shelf = startShelf(row, start, (b) => { $('now-t').textContent = b.t; $('now-a').textContent = b.a; $('now-link').href = b.u; });
       if (!shelf) return flatShelf();
       $('now').hidden = false;
       $('next').addEventListener('click', shelf.next);

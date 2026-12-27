@@ -55,6 +55,15 @@ get_book_section({ slug: "clean-code", section: "quotes" })
 get_book_section({ slug: "thinking-fast-and-slow", section: "when-to-use" })
 ```
 
+### Read in Portuguese or Spanish
+
+`search_books`, `get_book` and `get_book_section` take a `language`: `en` (default), `pt` or `es`. Books without a translation come back in English, with a note.
+
+```
+search_books({ query: "como criar hábitos", language: "pt" })
+get_book({ slug: "atomic-habits", language: "es" })
+```
+
 ### Browse categories
 
 Use `list_categories` to see all available categories and how many books each one has.
@@ -92,7 +101,7 @@ After generating the content, call `submit_book` to publish it.
 
 ### Publish a book summary
 
-Use `submit_book` to publish a generated summary directly to the knowledge base. Call this after generating content with `generate_book`.
+Use `submit_book` to publish a generated summary directly to the knowledge base. Call this after generating content with `generate_book`. Every book is published in English, Portuguese and Spanish at once.
 
 ```
 submit_book({
@@ -100,13 +109,27 @@ submit_book({
   title: "Never Split the Difference",
   author: "Chris Voss",
   category: "business",
-  content: "---\ntitle: \"Never Split the Difference\"\n..."
+  content: "---\ntitle: \"Never Split the Difference\"\n...",
+  translations: {
+    pt: "---\ntitle: \"Negocie como se sua vida dependesse disso\"\n...",
+    es: "---\ntitle: \"Rompe la barrera del no\"\n..."
+  }
 })
+```
+
+### Translate a published book
+
+Use `list_translation_backlog` to see the books without a Portuguese or Spanish version, `translate_book` to get the source and the rules, and `submit_translation` once per language to publish.
+
+```
+list_translation_backlog({ language: "pt" })
+translate_book({ slug: "deep-work" })
+submit_translation({ slug: "deep-work", language: "pt", content: "---\ntitle: \"Trabalho Focado\"\n..." })
 ```
 
 ## Tips
 
 - Use `get_book_section` instead of `get_book` when you only need one part — it saves significant tokens.
 - Use `search_books` with natural language queries — the semantic search understands meaning, not just keywords.
-- When generating a book, follow the template and instructions returned by `generate_book` exactly. All content must be in English.
+- When generating a book, follow the template and instructions returned by `generate_book` exactly. The original must be in English, and each translation must keep its structure.
 - Connections between books use `[[slug]]` format and must reference existing books only.

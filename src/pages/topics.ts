@@ -1,3 +1,4 @@
+/** To translate a topic, add it to src/i18n/topics.ts. Until then it is only in English. */
 export interface Topic {
   slug: string;
   name: string;

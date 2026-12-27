@@ -1,14 +1,17 @@
 import type { BookStore } from "../store/book-store.js";
 import type { Book } from "../types.js";
+import { LANG_NAMES, isTranslationLang } from "../i18n/lang.js";
 
 export interface GetBookInput {
   slug?: string;
   title?: string;
+  language?: string;
 }
 
 export interface GetBookSectionInput {
   slug: string;
   section: "ideas" | "frameworks" | "quotes" | "connections" | "when-to-use";
+  language?: string;
 }
 
 const sectionMap: Record<string, keyof Book["sections"]> = {
@@ -18,6 +21,21 @@ const sectionMap: Record<string, keyof Book["sections"]> = {
   connections: "connections",
   "when-to-use": "whenToUse",
 };
+
+/** The book in the requested language, or the original and a note when it has no translation. */
+async function inLanguage(
+  store: BookStore,
+  book: Book,
+  language?: string
+): Promise<{ book: Book; note?: string }> {
+  if (!isTranslationLang(language)) return { book };
+  const translated = await store.getTranslation(book.metadata.slug, language);
+  if (translated) return { book: translated };
+  return {
+    book,
+    note: `Not translated to ${LANG_NAMES[language].english} yet, so this is the English original. Use translate_book to add it.`,
+  };
+}
 
 export async function getBook(store: BookStore, input: GetBookInput): Promise<object> {
   let book: Book | undefined;
@@ -33,10 +51,12 @@ export async function getBook(store: BookStore, input: GetBookInput): Promise<ob
     return { error: "Book not found", availableSlugs: slugs };
   }
 
+  const { book: shown, note } = await inLanguage(store, book, input.language);
   return {
-    metadata: book.metadata,
-    oneLiner: book.oneLiner,
-    content: book.content,
+    ...(note && { note }),
+    metadata: shown.metadata,
+    oneLiner: shown.oneLiner,
+    content: shown.content,
   };
 }
 
@@ -58,9 +78,12 @@ export async function getBookSection(
     };
   }
 
+  const { book: shown, note } = await inLanguage(store, book, input.language);
   return {
-    title: book.metadata.title,
+    ...(note && { note }),
+    title: shown.metadata.title,
+    language: shown.metadata.language,
     section: input.section,
-    content: book.sections[sectionKey],
+    content: shown.sections[sectionKey],
   };
 }

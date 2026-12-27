@@ -5,6 +5,8 @@ const CLOTH = {
   technology: { c: '#16233f', f: '#d3dae6', on: '#efe8da' },
   'self-improvement': { c: '#143a2f', f: '#dcc48e', on: '#efe8da' },
 };
+// Written into every page by the server, in the page's language.
+const TEXT = JSON.parse(document.getElementById('text').textContent);
 const DISP = '"Libre Caslon Condensed", Baskerville, "Times New Roman", serif';
 
 function rng(str) {
@@ -176,7 +178,7 @@ function paint(cv, b, mode, part) {
   ls.forEach((l, i) => g.fillText(l, w / 2, y0 + i * lh));
   g.font = `400 ${w * 0.05}px ${DISP}`;
   const names = b.a.replace(/ \(.*/, '').split(', ');
-  g.fillText(names.length > 2 ? names[0] + ' and others' : names.join(' and '), w / 2, h * 0.905, w * 0.76);
+  g.fillText(names.length > 2 ? `${names[0]} ${TEXT.andOthers}` : names.join(` ${TEXT.and} `), w / 2, h * 0.905, w * 0.76);
   if (!mask) {
     const e = g.createLinearGradient(0, 0, w * 0.07, 0);
     e.addColorStop(0, 'rgba(0,0,0,.18)'); e.addColorStop(0.45, 'rgba(0,0,0,.02)'); e.addColorStop(0.6, 'rgba(0,0,0,.2)'); e.addColorStop(1, 'rgba(0,0,0,0)');
@@ -194,7 +196,7 @@ function drawCover(b, w = 480) {
 
 async function copyText(button, text) {
   const label = (button.dataset.label ??= button.textContent);
-  try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Select and copy'; }
+  try { await navigator.clipboard.writeText(text); button.textContent = TEXT.copied; } catch { button.textContent = TEXT.selectAndCopy; }
   setTimeout(() => (button.textContent = label), 1800);
 }
 

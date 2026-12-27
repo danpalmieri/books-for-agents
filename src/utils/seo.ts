@@ -1,4 +1,6 @@
 import type { BookListing } from "../store/book-store.js";
+import type { Lang } from "../i18n/lang.js";
+import { UI } from "../i18n/ui.js";
 
 /** Canonical origin. Never derived from the request, which may be http:// or *.workers.dev. */
 export const SITE_URL = "https://booksforagents.com";
@@ -39,30 +41,16 @@ export function truncate(text: string, max = MAX_DESCRIPTION): string {
 
 /**
  * Search title for a book page. Subtitles are dropped, one-word titles ("Flow",
- * "Rest") carry the author to disambiguate them, and the longest variant that
+ * "Rest") carry the author to disambiguate them, and the first variant that
  * fits is used.
  */
-export function bookPageTitle(title: string, author: string): string {
-  const short = title.split(": ")[0];
-  const firstAuthor = splitAuthors(author)[0] ?? author;
-  const byAuthor = [
-    `${short} by ${firstAuthor}: Summary & Key Ideas`,
-    `${short} by ${firstAuthor}: Summary`,
-  ];
-  const byTopic = [
-    `${short} Summary: Key Ideas & Frameworks`,
-    `${short} Summary & Key Ideas`,
-    `${short} Summary`,
-  ];
-  const variants = short.includes(" ") ? byTopic : [...byAuthor, ...byTopic];
-  return variants.find((v) => v.length <= MAX_TITLE) ?? `${short} Summary`;
+export function bookPageTitle(title: string, author: string, lang: Lang): string {
+  const variants = UI[lang].book.titles(title.split(": ")[0], splitAuthors(author)[0] ?? author);
+  return variants.find((v) => v.length <= MAX_TITLE) ?? variants[variants.length - 1];
 }
 
-export function bookDescription(title: string, author: string, oneLiner: string): string {
-  return truncate(
-    oneLiner ||
-      `Summary of ${title} by ${author}: key ideas, frameworks, notable quotes and when to apply them.`
-  );
+export function bookDescription(title: string, author: string, oneLiner: string, lang: Lang): string {
+  return truncate(oneLiner || UI[lang].book.description(title, author));
 }
 
 /** Split "A, B" into people, leaving commas inside parentheses alone. */
@@ -79,10 +67,14 @@ export interface AuthorEntry {
   books: BookListing[];
 }
 
-/** Authors with more than one book. A page for a single book would just duplicate it. */
-export function authorsWithPages(books: BookListing[]): AuthorEntry[] {
+/**
+ * Authors with more than one book in `lang`. A page for a single book would just
+ * duplicate it, and books that only exist in English do not count elsewhere.
+ */
+export function authorsWithPages(books: BookListing[], lang: Lang): AuthorEntry[] {
   const map = new Map<string, AuthorEntry>();
   for (const book of books) {
+    if (book.lang !== lang) continue;
     for (const name of splitAuthors(book.author)) {
       const slug = slugify(name);
       if (!slug) continue;
