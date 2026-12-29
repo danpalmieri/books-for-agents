@@ -83,7 +83,9 @@ interface UI {
     category: string;
     all: string;
     none: string;
-    moreHtml: (links: { books: string; categories: string; topics: string }) => string;
+    seeAll: (n: number) => string;
+    seeCategory: (n: number, category: string) => string;
+    moreHtml: (links: { categories: string; topics: string }) => string;
     insideHeading: string;
     insideText: string;
     chapters: { ideas: Chapter; frameworks: Chapter; connections: Chapter; whenToUse: Chapter; quotes: Chapter };
@@ -247,8 +249,10 @@ const en: UI = {
     category: "Category",
     all: "All",
     none: "No book matches that yet. Once connected, your agent can suggest it.",
-    moreHtml: ({ books, categories, topics }) =>
-      `Browse <a href="${books}">all book summaries</a>, or go by category: ${categories}. Have a problem to solve? Find <a href="${topics}">frameworks by topic</a>.`,
+    seeAll: (n) => `See all ${n} books`,
+    seeCategory: (n, category) => `See all ${n} in ${category}`,
+    moreHtml: ({ categories, topics }) =>
+      `Go by category: ${categories}. Have a problem to solve? Find <a href="${topics}">frameworks by topic</a>.`,
     insideHeading: "Every book opens to the same five chapters",
     insideText:
       "Your agent can take the whole summary or only the chapter it needs. Each column rises with the typical length of its chapter.",
@@ -432,8 +436,10 @@ const pt: UI = {
     category: "Categoria",
     all: "Todos",
     none: "Nenhum livro corresponde a isso ainda. Depois de conectado, seu agente pode sugerir um.",
-    moreHtml: ({ books, categories, topics }) =>
-      `Veja <a href="${books}">todos os resumos</a> ou navegue por categoria: ${categories}. Tem um problema para resolver? Encontre <a href="${topics}">frameworks por tema</a>.`,
+    seeAll: (n) => `Ver os ${n} livros`,
+    seeCategory: (n, category) => `Ver os ${n} livros de ${category}`,
+    moreHtml: ({ categories, topics }) =>
+      `Navegue por categoria: ${categories}. Tem um problema para resolver? Encontre <a href="${topics}">frameworks por tema</a>.`,
     insideHeading: "Todo livro abre nos mesmos cinco capítulos",
     insideText:
       "Seu agente pode levar o resumo inteiro ou só o capítulo de que precisa. A altura de cada coluna segue o tamanho típico do capítulo.",
@@ -617,8 +623,10 @@ const es: UI = {
     category: "Categoría",
     all: "Todos",
     none: "Ningún libro coincide todavía. Una vez conectado, tu agente puede sugerir uno.",
-    moreHtml: ({ books, categories, topics }) =>
-      `Mira <a href="${books}">todos los resúmenes</a> o explora por categoría: ${categories}. ¿Tienes un problema que resolver? Encuentra <a href="${topics}">modelos por tema</a>.`,
+    seeAll: (n) => `Ver los ${n} libros`,
+    seeCategory: (n, category) => `Ver los ${n} libros de ${category}`,
+    moreHtml: ({ categories, topics }) =>
+      `Explora por categoría: ${categories}. ¿Tienes un problema que resolver? Encuentra <a href="${topics}">modelos por tema</a>.`,
     insideHeading: "Todos los libros se abren en los mismos cinco capítulos",
     insideText:
       "Tu agente puede llevarse el resumen completo o solo el capítulo que necesita. La altura de cada columna sigue la extensión típica del capítulo.",

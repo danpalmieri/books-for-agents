@@ -1,4 +1,4 @@
-// The shelf: every volume in the library, one of them pulled out into the light.
+// The shelf: a row of volumes, one of them pulled out into the light.
 window.startShelf = function (books, start, onFocus) {
   const stage = document.getElementById('stage'), canvas = document.getElementById('shelf');
   if (!window.THREE) return null;

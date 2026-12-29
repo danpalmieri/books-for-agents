@@ -4,6 +4,7 @@ import { VALID_CATEGORIES } from "../utils/validation.js";
 import { LANGS, localePath } from "../i18n/lang.js";
 import type { Lang } from "../i18n/lang.js";
 import { UI } from "../i18n/ui.js";
+import { featuredBooks, openingBooks } from "./featured.js";
 import { bookLink, renderDocument, renderHead, shortTitle } from "./layout.js";
 
 const MCP_URL = `${SITE_URL}/mcp`;
@@ -76,8 +77,13 @@ const TESTIMONIALS = [
   },
 ];
 
-/** What public/home.js needs to draw the shelf and filter the library. */
+/**
+ * What public/home.js needs: the whole catalog for the search, with `p` marking
+ * the featured books (2 in the opening list, 1 only under their category).
+ */
 function catalogData(books: BookListing[], lang: Lang): string {
+  const featured = new Set(featuredBooks(books));
+  const opening = new Set(openingBooks(books));
   const data = books.map((b) => ({
     s: b.slug,
     t: shortTitle(b.title),
@@ -85,6 +91,7 @@ function catalogData(books: BookListing[], lang: Lang): string {
     a: b.author,
     c: b.category,
     n: b.length,
+    p: opening.has(b) ? 2 : featured.has(b) ? 1 : undefined,
     u: localePath(b.lang, `/books/${b.slug}`),
   }));
   return `<script type="application/json" id="catalog">${JSON.stringify({ lang, books: data }).replace(/</g, "\\u003c")}</script>`;
@@ -154,15 +161,15 @@ export function renderHome(listings: BookListing[], lang: Lang): string {
       <div class="tools">
         <label class="find"><span class="vh">${t.find}</span><input id="find" type="search" placeholder="${t.find}" autocomplete="off"></label>
         <div class="cats" id="cats" role="group" aria-label="${t.category}">
-          <button type="button" data-c="all" aria-pressed="true">${t.all} ${books.length}</button>
-          ${VALID_CATEGORIES.map((c) => `<button type="button" data-c="${c}" aria-pressed="false">${categories[c].name} ${count(c)}</button>`).join("\n          ")}
+          <button type="button" data-c="all" data-more="${t.seeAll(books.length)}" data-href="${to("/books")}" aria-pressed="true">${t.all} ${books.length}</button>
+          ${VALID_CATEGORIES.map((c) => `<button type="button" data-c="${c}" data-more="${escapeHtml(t.seeCategory(count(c), categories[c].name))}" data-href="${to(`/categories/${c}`)}" aria-pressed="false">${categories[c].name} ${count(c)}</button>`).join("\n          ")}
         </div>
       </div>
     </div>
-    <p class="wall" id="wall">${books.map((b) => `<a ${bookLink(b, lang).attrs}>${escapeHtml(shortTitle(b.title))}</a>`).join("<i>/</i> ")}</p>
+    <p class="wall" id="wall">${openingBooks(books).map((b) => `<a ${bookLink(b, lang).attrs}>${escapeHtml(shortTitle(b.title))}</a>`).join("<i>/</i> ")}</p>
     <p class="none" id="none" hidden>${t.none}</p>
+    <p class="see"><a class="btn line" id="see" href="${to("/books")}">${t.seeAll(books.length)}</a></p>
     <p class="more">${t.moreHtml({
-      books: to("/books"),
       topics: to("/topics"),
       categories: VALID_CATEGORIES.map(
         (c) => `<a href="${to(`/categories/${c}`)}">${categories[c].name.toLowerCase()}</a>`

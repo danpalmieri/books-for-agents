@@ -86,7 +86,8 @@ h1{font-size:clamp(52px,min(7.1vw,12.4vh),124px);line-height:.92}
 .wall:hover a{opacity:.42}.wall a:hover,.wall a:focus-visible{opacity:1;color:#f0b9b0}
 .wall i{font-style:normal;color:#5f8a78;padding:0 .24em}
 .none{font-size:20px}
-.more{margin-top:clamp(34px,4vw,60px);max-width:70ch;color:#cfdacf}.more a{color:var(--ivory)}
+.see{margin-top:clamp(30px,3.4vw,52px)}
+.more{margin-top:clamp(24px,2.4vw,36px);max-width:70ch;color:#cfdacf}.more a{color:var(--ivory)}
 .peek{position:fixed;left:0;top:0;width:210px;z-index:9;pointer-events:none;opacity:0;transition:opacity .25s}
 .peek.on{opacity:1}
 

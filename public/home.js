@@ -60,17 +60,21 @@
 
   // Library
   const cats = [...$('cats').children];
+  const MOST = 24; // titles shown at once
   let category = 'all';
   function filter() {
     const q = $('find').value.trim().toLowerCase();
-    const list = books.filter((b) => (category === 'all' || b.c === category) && `${b.f} ${b.a}`.toLowerCase().includes(q));
+    // With no search, only the featured books. A search covers the whole catalog, and
+    // the slug lets a translated book be found by its English title.
+    const found = books.filter((b) => (category === 'all' ? q || b.p === 2 : b.c === category && (q || b.p)) && `${b.f} ${b.a} ${b.s.replaceAll('-', ' ')}`.toLowerCase().includes(q));
+    const list = found.slice(0, MOST);
     $('wall').replaceChildren(...list.flatMap((b, i) => {
       const a = el('a', { href: b.u, textContent: b.t });
       return i ? [el('i', { textContent: '/' }), ' ', a] : [a];
-    }));
+    }), ...(found.length > MOST ? [el('i', { textContent: '…' })] : []));
     $('none').hidden = list.length > 0;
   }
-  cats.forEach((b) => b.addEventListener('click', () => { category = b.dataset.c; press(cats, b); filter(); }));
+  cats.forEach((b) => b.addEventListener('click', () => { category = b.dataset.c; press(cats, b); $('see').textContent = b.dataset.more; $('see').href = b.dataset.href; filter(); }));
   $('find').addEventListener('input', filter);
 
   const peek = $('peek'), covers = {}, mouse = matchMedia('(hover: hover) and (pointer: fine)');
@@ -95,10 +99,21 @@
     b.addEventListener('click', () => copyText(b, p.querySelector('code').textContent));
   });
 
-  // Shelf. The order mixes the four cloths and is the same on every visit.
-  const r = rng('shelf 7');
-  const row = books.map((b) => [r(), b]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-  const start = Math.max(0, row.findIndex((b) => b.s === 'deep-work'));
+  // Shelf: a new draw from the whole catalog on every visit, taking the four cloths in turn.
+  // It holds enough books for the row to run past both edges of the screen.
+  const shuffle = (list) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
+  const { clientWidth: sw, clientHeight: sh } = $('stage');
+  const size = Math.max(48, Math.ceil(25 * (sw / sh) * Math.max(1, 880 / sh)), Math.ceil(innerWidth / 36));
+  const piles = cats.slice(1).map((b) => shuffle(books.filter((x) => x.c === b.dataset.c)));
+  const row = [];
+  while (row.length < size && piles.some((p) => p.length)) row.push(...shuffle(piles.flatMap((p) => p.splice(0, 1))));
+  const start = Math.floor(row.length / 2);
 
   // Without WebGL, the same books stand as a flat row.
   function flatShelf() {
