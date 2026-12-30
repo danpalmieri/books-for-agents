@@ -263,8 +263,39 @@ dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;font-size:14
 .on .open>.mm-t i{transform:scale(.35);color:transparent}
 .on .has:hover .mm-t i{transform:scale(1.2)}.on .open:hover>.mm-t i{transform:scale(.55)}
 .on~.mm-foot{position:absolute;inset:auto 0 0;pointer-events:none}.on~.mm-foot a,.on~.mm-foot .mm-tools{pointer-events:auto}
-.map-link{margin-top:30px}.t-business .map-link .btn,.t-psychology .map-link .btn{background:var(--dark);border-color:var(--dark);color:var(--ivory)}.t-business .map-link .btn:hover,.t-psychology .map-link .btn:hover{background:transparent;color:var(--dark)}
+.bk-acts{margin-top:30px}
+.t-business .bk-acts .btn,.t-psychology .bk-acts .btn,.t-business .bk-acts .line:hover,.t-psychology .bk-acts .line:hover{background:var(--dark);border-color:var(--dark);color:var(--ivory)}
+.t-business .bk-acts .btn:hover:not(.line),.t-psychology .bk-acts .btn:hover:not(.line),.t-business .bk-acts .line:not(:hover),.t-psychology .bk-acts .line:not(:hover){background:transparent;color:var(--dark)}
 @media(max-width:860px){
  .mm-root{width:92px}.on .mm-n{max-width:210px}.on .mm-n.l1{max-width:200px}.on .l1>.mm-t{font-size:28px}
  .mm-stage.on{--foot:158px}.mm-foot{flex-wrap:wrap;padding-block:16px}.mm-tools{width:100%}.mm-tools [data-do=all],.mm-tools [data-do=fit]{flex:1;padding:0 10px}
+}
+
+/* A book page on paper, which is also its PDF */
+.src{display:none}
+@page{margin:18mm 18mm 20mm;@bottom-right{content:counter(page);font:9pt "Instrument Sans",sans-serif;color:#6d5f5f}}
+@media print{
+ :root{color-scheme:light}
+ body{background:#fff;color:#22191a;font-size:10.5pt;overflow:visible}
+ .nav,.skip,.breadcrumb,.bk-acts,.toc,.related,.tags,body>footer,dialog{display:none!important}
+ .bk-top,.paper{background:none;color:#22191a;padding:0}
+ .bk-grid{grid-template-columns:minmax(0,1fr) 36mm;gap:10mm;align-items:start;padding-bottom:9mm;margin-bottom:9mm;border-bottom:.5pt solid #22191a}
+ .bk-top h1{font-size:38pt}.who{margin:5mm 0}.one{font-size:15pt}
+ .tilt{order:0;width:auto;margin:0;padding:0;perspective:none}
+ .vol{transform:none!important}.vol .bd,.vol .pg{display:none}
+ .cov,.tx .pa,.tx pre{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .cov{box-shadow:none}
+ .rd{display:block;max-width:none}
+ .tx{font-size:10.5pt;line-height:1.55}
+ .tx h2{font-size:27pt;margin:0 0 6mm;padding:0}.tx *+h2{margin-top:14mm}
+ .tx h3{font-size:17pt;margin:8mm 0 3mm}.tx h4{font-size:11pt;margin:5mm 0 2mm}
+ .tx h2,.tx h3,.tx h4{break-after:avoid;break-inside:avoid}
+ .tx p,.tx li{orphans:3;widows:3}
+ .tx .pa{font-size:10pt;padding:4mm 5mm;margin:4mm 0;break-inside:avoid}
+ .tx blockquote{font-size:14pt;margin:0 0 6mm;break-inside:avoid}
+ .tx .rel,.tx tr{break-inside:avoid}
+ .tx .rel{grid-template-columns:18mm minmax(0,1fr);gap:5mm;font-size:10pt;margin-bottom:6mm}.rel-t{font-size:15pt}
+ .tx .tb{overflow:visible}.tx table{font-size:9pt}.tx th,.tx td{min-width:0;padding:2mm 4mm 2mm 0}
+ .tx pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:9pt;break-inside:avoid}
+ .src{display:block;margin-top:12mm!important;padding-top:4mm;border-top:.5pt solid #22191a;font-size:9pt;break-inside:avoid}
 }

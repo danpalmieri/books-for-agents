@@ -208,16 +208,17 @@ const coverFonts = Promise.race([
 
 // Fill the placeholders that the server renders, as they come near the screen.
 coverFonts.then(() => {
+  const fill = (slot, scale) => {
+    io.unobserve(slot);
+    const { s, t, a, c } = slot.dataset;
+    const cv = drawCover({ s, t, a, c }, Math.max(120, Math.min(900, Math.round(slot.offsetWidth * scale))));
+    cv.className = '';
+    slot.replaceChildren(cv);
+  };
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      io.unobserve(e.target);
-      const { s, t, a, c } = e.target.dataset;
-      const w = Math.min(900, Math.round(e.target.offsetWidth * Math.min(2, devicePixelRatio || 1)));
-      const cv = drawCover({ s, t, a, c }, Math.max(120, w));
-      cv.className = '';
-      e.target.replaceChildren(cv);
-    }
+    for (const e of entries) if (e.isIntersecting) fill(e.target, Math.min(2, devicePixelRatio || 1));
   }, { rootMargin: '400px' });
   document.querySelectorAll('span.cov[data-s]').forEach((x) => io.observe(x));
+  // A printed book page includes covers that were never on screen.
+  addEventListener('beforeprint', () => document.querySelectorAll('.bk-top .cov, .tx .cov').forEach((x) => x.firstChild || fill(x, 2)));
 });
