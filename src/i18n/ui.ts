@@ -44,6 +44,7 @@ interface UI {
     related: string;
     chapters: string;
     viewMarkdown: string;
+    savePdf: string;
     copy: string;
     close: string;
   };
@@ -203,6 +204,7 @@ const en: UI = {
     related: "Related book summaries",
     chapters: "Chapters",
     viewMarkdown: "View Markdown",
+    savePdf: "Save PDF",
     copy: "Copy",
     close: "Close",
   },
@@ -390,6 +392,7 @@ const pt: UI = {
     related: "Resumos relacionados",
     chapters: "Capítulos",
     viewMarkdown: "Ver em Markdown",
+    savePdf: "Salvar PDF",
     copy: "Copiar",
     close: "Fechar",
   },
@@ -577,6 +580,7 @@ const es: UI = {
     related: "Resúmenes relacionados",
     chapters: "Capítulos",
     viewMarkdown: "Ver en Markdown",
+    savePdf: "Guardar PDF",
     copy: "Copiar",
     close: "Cerrar",
   },

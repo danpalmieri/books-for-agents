@@ -178,7 +178,7 @@ export function renderBookPage(
             <p class="who">${t.whoHtml(authorHtml, m.year)}${originalTitle !== m.title ? `. ${t.original}: <span lang="en">${escapeHtml(originalTitle)}</span>` : ""}</p>
             ${book.oneLiner ? `<p class="one">${escapeHtml(book.oneLiner)}</p>` : ""}
             ${m.tags.length > 0 ? `<p class="tags">${m.tags.map(escapeHtml).join(", ")}</p>` : ""}
-            ${hasMindMap ? `<p class="map-link"><a class="btn" href="${localePath(lang, mindMapPath(m.slug))}">${UI[lang].mindMap.open}</a></p>` : ""}
+            <div class="acts bk-acts">${hasMindMap ? `<a class="btn" href="${localePath(lang, mindMapPath(m.slug))}">${UI[lang].mindMap.open}</a>` : ""}<button type="button" class="btn line" id="pdf" hidden>${t.savePdf}</button></div>
           </div>
           <div class="tilt" aria-hidden="true"><div class="vol" style="--th:${Math.round(20 + Math.min(book.content.length, 27000) / 750)}px"><div class="bd"></div><div class="pg"></div>${coverSlot(m)}</div></div>
         </div>
@@ -192,6 +192,7 @@ export function renderBookPage(
         </nav>
         <div class="tx">
           ${contentHtml}
+          <p class="src">Books for Agents<br><a href="${SITE_URL}${localePath(lang, path)}">${SITE_URL.replace("https://", "")}${localePath(lang, path)}</a></p>
         </div>
       </div>
     </div>

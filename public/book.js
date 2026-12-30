@@ -23,4 +23,15 @@
   $('md-close').addEventListener('click', () => md.close());
   md.addEventListener('click', (e) => { if (e.target === md) md.close(); });
   $('md-copy').addEventListener('click', () => copyText($('md-copy'), $('md-raw').textContent));
+
+  // The PDF is this page printed with the print styles of site.css. The browser
+  // names the file after the page title. The page may be older than this script.
+  const pdf = $('pdf'), title = document.title;
+  if (pdf && window.print) {
+    pdf.hidden = false;
+    pdf.addEventListener('click', () => print());
+    const { t, a } = document.querySelector('.vol .cov').dataset;
+    addEventListener('beforeprint', () => (document.title = `${t} - ${a}`));
+    addEventListener('afterprint', () => (document.title = title));
+  }
 }
